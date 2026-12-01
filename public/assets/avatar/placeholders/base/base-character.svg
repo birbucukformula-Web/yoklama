@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+  <!-- Temporary development placeholder: Base character (32x32 pixel grid) -->
+  <!-- Head outline -->
+  <rect x="10" y="5" width="12" height="1" fill="#18181B" />
+  <rect x="9" y="6" width="1" height="9" fill="#18181B" />
+  <rect x="22" y="6" width="1" height="9" fill="#18181B" />
+  <rect x="10" y="15" width="12" height="1" fill="#18181B" />
+  <!-- Head fill -->
+  <rect x="10" y="6" width="12" height="9" fill="#F3C6A5" />
+  <rect x="10" y="14" width="12" height="1" fill="#E2AE88" />
+  <!-- Eyes -->
+  <rect x="12" y="10" width="2" height="2" fill="#18181B" />
+  <rect x="18" y="10" width="2" height="2" fill="#18181B" />
+  <!-- Neck -->
+  <rect x="14" y="16" width="4" height="1" fill="#E2AE88" />
+  <!-- Arms & hands -->
+  <rect x="8" y="17" width="2" height="6" fill="#F3C6A5" />
+  <rect x="22" y="17" width="2" height="6" fill="#F3C6A5" />
+  <rect x="7" y="17" width="1" height="6" fill="#18181B" />
+  <rect x="24" y="17" width="1" height="6" fill="#18181B" />
+  <rect x="8" y="23" width="2" height="1" fill="#18181B" />
+  <rect x="22" y="23" width="2" height="1" fill="#18181B" />
+  <!-- Base torso -->
+  <rect x="10" y="17" width="12" height="7" fill="#E4E4E7" />
+  <rect x="10" y="16" width="4" height="1" fill="#18181B" />
+  <rect x="18" y="16" width="4" height="1" fill="#18181B" />
+  <!-- Base legs -->
+  <rect x="11" y="24" width="4" height="5" fill="#F3C6A5" />
+  <rect x="17" y="24" width="4" height="5" fill="#F3C6A5" />
+  <rect x="10" y="24" width="1" height="5" fill="#18181B" />
+  <rect x="15" y="24" width="2" height="5" fill="#18181B" />
+  <rect x="21" y="24" width="1" height="5" fill="#18181B" />
+  <!-- Shoes -->
+  <rect x="10" y="29" width="5" height="2" fill="#27272A" />
+  <rect x="17" y="29" width="5" height="2" fill="#27272A" />
+  <rect x="10" y="30" width="5" height="1" fill="#18181B" />
+  <rect x="17" y="30" width="5" height="1" fill="#18181B" />
+</svg>

@@ -1,0 +1,78 @@
+"use client";
+
+import Image from "next/image";
+import { Users } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { WorkshopMember } from "@/src/features/workshop/components/workshop-member";
+import {
+  WORKSHOP_BACKGROUND_ASSET,
+  getWorkshopMemberPosition,
+} from "@/src/features/workshop/data/mock-workshop";
+import type {
+  ActiveWorkshopMember,
+  WorkshopStatus,
+} from "@/src/features/workshop/types/workshop";
+
+interface WorkshopSceneProps {
+  members: ActiveWorkshopMember[];
+  status: WorkshopStatus;
+}
+
+export function WorkshopScene({ members, status }: WorkshopSceneProps) {
+  const isEmpty = members.length === 0;
+  const useCompactAvatars = members.length > 20;
+
+  return (
+    <Card className="overflow-hidden border border-border bg-card py-0 ring-0">
+      <div className="relative aspect-[16/10] min-h-[260px] w-full overflow-hidden bg-background sm:min-h-[340px]">
+        {/* Independent visual layer 1: Pixel-art workshop background */}
+        <Image
+          src={WORKSHOP_BACKGROUND_ASSET.path}
+          alt={WORKSHOP_BACKGROUND_ASSET.alt}
+          fill
+          unoptimized
+          priority
+          className="object-cover [image-rendering:pixelated]"
+        />
+
+        {/* Independent visual layer 2: Positioned active member avatars */}
+        {!isEmpty && (
+          <div
+            aria-label={`Atölyedeki aktif üyeler (${members.length})`}
+            className="absolute inset-0"
+          >
+            {members.map((member, index) => (
+              <WorkshopMember
+                key={member.id}
+                member={member}
+                position={getWorkshopMemberPosition(index, member.position)}
+                compact={useCompactAvatars}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Empty workshop state */}
+        {isEmpty && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/70 p-4 backdrop-blur-[1px]">
+            <div className="w-full max-w-xs space-y-2 rounded-xl border border-border bg-card p-5 text-center shadow-xs">
+              <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Users className="size-5" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-semibold text-foreground">
+                {status === "closed"
+                  ? "Atölye şu anda kapalı."
+                  : "Henüz aktif üye yok."}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {status === "closed"
+                  ? "Yeni çalışma oturumu açıldığında aktif üyeler burada görünecektir."
+                  : "Yoklama alındığında atölyedeki üyeler burada görünecektir."}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
