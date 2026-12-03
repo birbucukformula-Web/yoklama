@@ -5,6 +5,7 @@ import type {
   CaptainDashboardSummary,
   CaptainWeeklyQrSummary,
 } from "@/src/features/captain/dashboard/types/captain-dashboard";
+import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
 import {
   MOCK_ACTIVE_WORKSHOP_MEMBERS,
   MOCK_UPCOMING_WORKSHOPS,
@@ -110,7 +111,7 @@ export const MOCK_CAPTAIN_ATTENDANCE_RECORDS: CaptainAttendanceRecord[] = [
 export const MOCK_CAPTAIN_CURRENT_SESSION = MOCK_WORKSHOP_SESSIONS.active;
 
 export const MOCK_CAPTAIN_DASHBOARD_SUMMARY: CaptainDashboardSummary = {
-  totalMembers: 24,
+  totalMembers: MOCK_CAPTAIN_MEMBERS.length,
   activeMembers: ACTIVE_ATTENDANCE_RECORDS.length,
   weeklyWorkshops: MOCK_UPCOMING_WORKSHOPS.length,
   todayTotalCheckIns: MOCK_CAPTAIN_ATTENDANCE_RECORDS.length,
