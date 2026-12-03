@@ -1,10 +1,5 @@
+import { QrManagementView } from "@/src/features/captain/qr/components/qr-management-view";
+
 export default function CaptainQrPage() {
-  return (
-    <section className="space-y-2">
-      <h1 className="text-2xl font-semibold tracking-tight">QR Yönetimi</h1>
-      <p className="text-sm text-muted-foreground">
-        Bu sayfa geliştirme aşamasındadır.
-      </p>
-    </section>
-  );
+  return <QrManagementView />;
 }

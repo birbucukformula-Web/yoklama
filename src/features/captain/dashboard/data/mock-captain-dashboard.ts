@@ -10,6 +10,10 @@ import type {
 } from "@/src/features/captain/dashboard/types/captain-dashboard";
 import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
 import {
+  INITIAL_WEEKLY_QR_SESSIONS,
+  MOCK_ACTIVE_WEEKLY_QR,
+} from "@/src/features/captain/qr/data/mock-qr";
+import {
   MOCK_UPCOMING_WORKSHOPS,
   MOCK_WORKSHOP_SESSIONS,
 } from "@/src/features/workshop/data/mock-workshop";
@@ -51,10 +55,9 @@ export const MOCK_CAPTAIN_DASHBOARD_SUMMARY: CaptainDashboardSummary = {
 };
 
 export const MOCK_CAPTAIN_WEEKLY_QR: CaptainWeeklyQrSummary = {
-  weekRangeLabel: "1 – 7 Ara 2026",
-  activeQrCount: MOCK_UPCOMING_WORKSHOPS.filter((w) => w.status === "active")
-    .length,
-  plannedSessionCount: MOCK_UPCOMING_WORKSHOPS.length,
+  weekRangeLabel: MOCK_ACTIVE_WEEKLY_QR.weekRangeLabel,
+  activeQrCount: INITIAL_WEEKLY_QR_SESSIONS.filter((s) => s.qrEnabled).length,
+  plannedSessionCount: INITIAL_WEEKLY_QR_SESSIONS.length,
   currentSessionTitle: MOCK_CAPTAIN_CURRENT_SESSION.title,
   currentSessionTimeRange: MOCK_CAPTAIN_CURRENT_SESSION.timeRange,
   workshopStatus: MOCK_CAPTAIN_CURRENT_SESSION.status,
