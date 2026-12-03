@@ -1,12 +1,5 @@
+import { AttendanceRecordsView } from "@/src/features/captain/attendance/components/attendance-records-view";
+
 export default function CaptainAttendancePage() {
-  return (
-    <section className="space-y-2">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Yoklama Kayıtları
-      </h1>
-      <p className="text-sm text-muted-foreground">
-        Bu sayfa geliştirme aşamasındadır.
-      </p>
-    </section>
-  );
+  return <AttendanceRecordsView />;
 }
