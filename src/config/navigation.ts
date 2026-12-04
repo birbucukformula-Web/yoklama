@@ -159,6 +159,12 @@ export const memberReturnNavItem: NavItem = {
   icon: ArrowLeft,
 };
 
+export const captainPanelNavItem: NavItem = {
+  title: "Kaptan Paneli",
+  href: "/captain",
+  icon: Shield,
+};
+
 export function isNavItemActive(
   pathname: string,
   item: NavItem,

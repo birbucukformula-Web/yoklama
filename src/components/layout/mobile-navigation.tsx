@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import {
   AppSidebar,
   type AppShellVariant,
@@ -13,6 +14,8 @@ import {
   mobileCaptainNavigation,
   mobileMemberNavigation,
 } from "@/src/config/navigation";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
+import { canAccessCaptainRoute } from "@/src/features/organization/utils/access-scope";
 
 interface MobileNavigationProps {
   variant: AppShellVariant;
@@ -26,8 +29,15 @@ export function MobileNavigation({
   onClose,
 }: MobileNavigationProps) {
   const pathname = usePathname();
+  const { activeAccount } = useMemberAvatar();
   const bottomItems =
-    variant === "captain" ? mobileCaptainNavigation : mobileMemberNavigation;
+    variant === "captain"
+      ? IS_DEMO_MODE
+        ? mobileCaptainNavigation.filter((item) =>
+            canAccessCaptainRoute(activeAccount, item.href)
+          )
+        : mobileCaptainNavigation
+      : mobileMemberNavigation;
 
   useEffect(() => {
     if (!open) return;
@@ -71,9 +81,18 @@ export function MobileNavigation({
 
       <nav
         aria-label="Alt navigasyon"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="grid h-16 grid-cols-4">
+        <div
+          className={cn(
+            "grid h-16",
+            bottomItems.length === 2
+              ? "grid-cols-2"
+              : bottomItems.length === 3
+                ? "grid-cols-3"
+                : "grid-cols-4"
+          )}
+        >
           {bottomItems.map((item) => {
             const active = isNavItemActive(pathname, item, bottomItems);
             const Icon = item.icon;

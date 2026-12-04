@@ -1,10 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { ATTENDANCE_PREVIEW_STATES } from "@/src/features/attendance/data/mock-attendance";
 import type { AttendanceScannerViewState } from "@/src/features/attendance/types/attendance";
-
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
 
 interface AttendancePreviewControlsProps {
   activeState: AttendanceScannerViewState;
@@ -15,22 +14,22 @@ export function AttendancePreviewControls({
   activeState,
   onSelectState,
 }: AttendancePreviewControlsProps) {
-  if (!IS_DEVELOPMENT) {
+  if (!IS_DEMO_MODE) {
     return null;
   }
 
   return (
     <div
-      aria-label="Geliştirme QR durum önizleme kontrolleri"
+      aria-label="Demo QR durum önizleme kontrolleri"
       className="space-y-3 rounded-xl border border-dashed border-border bg-card p-4 text-xs"
     >
       <div className="space-y-0.5">
         <p className="font-semibold text-foreground">
-          Geliştirme Önizleme (Yalnızca Development)
+          Demo Durum Önizleme (Hata ve Arayüz Durumları)
         </p>
         <p className="text-muted-foreground">
-          Yalnızca arayüz durumlarını test etmek içindir; gerçek yoklama kaydı
-          oluşturmaz veya bakiye değiştirmez.
+          Yalnızca hata ve sonuç ekranlarını önizlemek içindir; yoklama
+          kayıtlarını veya atölye üyeliğini değiştirmez.
         </p>
       </div>
 

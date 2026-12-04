@@ -2,17 +2,12 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { WorkshopInfoPanel } from "@/src/features/workshop/components/workshop-info-panel";
 import { WorkshopScene } from "@/src/features/workshop/components/workshop-scene";
-import {
-  MOCK_ACTIVE_WORKSHOP_MEMBERS,
-  MOCK_CURRENT_MEMBER,
-  MOCK_WORKSHOP_SESSIONS,
-} from "@/src/features/workshop/data/mock-workshop";
+import { MOCK_WORKSHOP_SESSIONS } from "@/src/features/workshop/data/mock-workshop";
 import type { WorkshopStatus } from "@/src/features/workshop/types/workshop";
-
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
 
 type WorkshopPreviewMode = WorkshopStatus | "empty";
 
@@ -24,7 +19,7 @@ const PREVIEW_OPTIONS: { value: WorkshopPreviewMode; label: string }[] = [
 ];
 
 export function WorkshopView() {
-  const { savedAvatar } = useMemberAvatar();
+  const { activeWorkshopMembers } = useMemberAvatar();
   const [previewMode, setPreviewMode] =
     useState<WorkshopPreviewMode>("active");
 
@@ -32,13 +27,7 @@ export function WorkshopView() {
     previewMode === "empty" ? "active" : previewMode;
   const session = MOCK_WORKSHOP_SESSIONS[status];
   const visibleMembers =
-    previewMode === "active"
-      ? MOCK_ACTIVE_WORKSHOP_MEMBERS.map((member) =>
-          member.id === MOCK_CURRENT_MEMBER.id
-            ? { ...member, avatar: savedAvatar }
-            : member
-        )
-      : [];
+    previewMode === "active" ? activeWorkshopMembers : [];
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -56,13 +45,13 @@ export function WorkshopView() {
         <WorkshopInfoPanel session={session} members={visibleMembers} />
       </div>
 
-      {IS_DEVELOPMENT && (
+      {IS_DEMO_MODE && (
         <div
-          aria-label="Geliştirme atölye durum önizlemesi"
+          aria-label="Demo atölye durum önizlemesi"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-xs"
         >
           <span className="font-medium text-muted-foreground">
-            Geliştirme Önizleme — Atölye Görünümü:
+            Demo Önizleme — Atölye Görünümü:
           </span>
           <div className="flex flex-wrap gap-2">
             {PREVIEW_OPTIONS.map((option) => (

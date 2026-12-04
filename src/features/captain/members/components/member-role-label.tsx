@@ -1,5 +1,9 @@
 import { cn } from "cn";
 import type { MemberRole } from "@/src/features/captain/members/types/member";
+import {
+  getRoleLabel,
+  isCaptainRole,
+} from "@/src/features/organization/data/mock-organization";
 
 interface MemberRoleLabelProps {
   role: MemberRole;
@@ -7,7 +11,7 @@ interface MemberRoleLabelProps {
 }
 
 export function MemberRoleLabel({ role, className }: MemberRoleLabelProps) {
-  const isCaptain = role === "captain";
+  const isCaptain = isCaptainRole(role);
 
   return (
     <span
@@ -19,7 +23,7 @@ export function MemberRoleLabel({ role, className }: MemberRoleLabelProps) {
         className
       )}
     >
-      {isCaptain ? "Kaptan" : "Üye"}
+      {getRoleLabel(role)}
     </span>
   );
 }

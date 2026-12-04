@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { AvatarCategoryTabs } from "@/src/features/avatar/components/avatar-category-tabs";
 import { AvatarColorPicker } from "@/src/features/avatar/components/avatar-color-picker";
 import { AvatarItemPicker } from "@/src/features/avatar/components/avatar-item-picker";
@@ -15,15 +16,15 @@ import {
   STARTER_ITEMS,
   getStarterItemById,
 } from "@/src/features/avatar/data/starter-items";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import type {
   AvatarCategory,
   AvatarConfiguration,
 } from "@/src/features/avatar/types/avatar";
 
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
-
 export function AvatarCustomizer() {
   const router = useRouter();
+  const { activeAccount, completeOnboardingAvatar } = useMemberAvatar();
   const [activeCategory, setActiveCategory] = useState<AvatarCategory>("hair");
   const [config, setConfig] = useState<AvatarConfiguration>(
     DEFAULT_AVATAR_CONFIG
@@ -64,7 +65,8 @@ export function AvatarCustomizer() {
   }
 
   function handleContinue() {
-    if (IS_DEVELOPMENT) {
+    if (IS_DEMO_MODE) {
+      completeOnboardingAvatar(config);
       router.push("/dashboard");
       return;
     }
@@ -140,11 +142,12 @@ export function AvatarCustomizer() {
         </CardContent>
       </Card>
 
-      {IS_DEVELOPMENT && (
+      {IS_DEMO_MODE && (
         <p className="text-center text-xs text-muted-foreground">
-          Geliştirme Önizleme: &ldquo;Devam Et&rdquo; butonu yalnızca geliştirme
-          ortamında <code>/dashboard</code> ekranına yönlendirir ve geçici
-          piksel-art yer tutucu varlıklar kullanılır.
+          Demo Önizleme ({activeAccount.fullName}): &ldquo;Devam Et&rdquo;
+          seçilen başlangıç avatarını aktif demo hesabına uygular ve{" "}
+          <code>/dashboard</code> ekranına yönlendirir. Mevcut coin bakiyesi ve
+          satın alınan eşyalar sıfırlanmaz.
         </p>
       )}
     </div>

@@ -14,7 +14,7 @@ import type {
 } from "@/src/features/workshop/types/workshop";
 
 interface WorkshopSceneProps {
-  members: ActiveWorkshopMember[];
+  members: readonly ActiveWorkshopMember[];
   status: WorkshopStatus;
 }
 

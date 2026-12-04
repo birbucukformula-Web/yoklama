@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, QrCode, Users } from "lucide-react";
+import { Clock, QrCode, Shield, Users } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import { isCaptainRole } from "@/src/features/organization/data/mock-organization";
 import { WorkshopStatusBadge } from "@/src/features/workshop/components/workshop-status";
 import type {
   ActiveWorkshopMember,
@@ -15,7 +16,7 @@ import type {
 
 interface WorkshopInfoPanelProps {
   session: WorkshopSessionInfo;
-  members: ActiveWorkshopMember[];
+  members: readonly ActiveWorkshopMember[];
 }
 
 export function WorkshopInfoPanel({
@@ -80,19 +81,40 @@ export function WorkshopInfoPanel({
             </p>
           ) : (
             <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
-              {members.map((member) => (
-                <li
-                  key={member.id}
-                  className="flex items-center gap-2.5 rounded-lg border border-border bg-background px-2.5 py-1.5"
-                >
-                  <div className="size-7 shrink-0">
-                    <AvatarPreview config={member.avatar} frameless />
-                  </div>
-                  <span className="truncate text-xs font-medium text-foreground">
-                    {member.displayName}
-                  </span>
-                </li>
-              ))}
+              {members.map((member) => {
+                const isCaptain = isCaptainRole(member.role);
+
+                return (
+                  <li
+                    key={member.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="size-7 shrink-0">
+                        <AvatarPreview config={member.avatar} frameless />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-foreground">
+                          {member.displayName}
+                        </p>
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {member.departmentName}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isCaptain && (
+                      <span
+                        aria-label={`${member.displayName} — Kaptan`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-accent px-2 py-0.5 text-[10px] font-medium text-primary"
+                      >
+                        <Shield className="size-2.5" aria-hidden="true" />
+                        <span>Kaptan</span>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

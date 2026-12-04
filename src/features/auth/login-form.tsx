@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Eye,
@@ -9,6 +9,9 @@ import {
   Loader2,
   Lock,
   Mail,
+  Shield,
+  Sparkles,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,9 +22,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
+import {
+  useMemberAvatar,
+  type DemoAccountId,
+} from "@/src/features/avatar/providers/member-avatar-provider";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
 
 interface FieldErrors {
   email?: string;
@@ -29,6 +37,8 @@ interface FieldErrors {
 }
 
 export function LoginForm() {
+  const router = useRouter();
+  const { selectDemoAccount } = useMemberAvatar();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -39,6 +49,11 @@ export function LoginForm() {
   const [devPreviewLoading, setDevPreviewLoading] = useState(false);
 
   const isLoading = isSubmitting || devPreviewLoading;
+
+  function handleDemoEnter(accountId: DemoAccountId, targetPath: string) {
+    selectDemoAccount(accountId);
+    router.push(targetPath);
+  }
 
   function validateForm(): FieldErrors {
     const errors: FieldErrors = {};
@@ -248,14 +263,118 @@ export function LoginForm() {
         </CardFooter>
       </Card>
 
-      {IS_DEVELOPMENT && (
+      {IS_DEMO_MODE && (
         <div
-          aria-label="Geliştirme önizleme kontrolleri"
-          className="space-y-2.5 rounded-xl border border-dashed border-border bg-card p-3.5 text-xs"
+          aria-label="Demo hesap seçimi ve önizleme kontrolleri"
+          className="space-y-3 rounded-xl border border-dashed border-border bg-card p-4 text-xs"
         >
-          <p className="font-medium text-muted-foreground">
-            Geliştirme Önizleme (Yalnızca Development)
-          </p>
+          <div className="space-y-0.5">
+            <p className="font-semibold text-foreground">
+              Demo Hesap Seçimi (Geçici Önizleme)
+            </p>
+            <p className="text-muted-foreground">
+              Gerçek kimlik doğrulama değildir. Demo oturumu yalnızca tarayıcı
+              belleğinde tutulur ve sayfa yenilendiğinde sıfırlanır.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDemoEnter("member-lidya", "/dashboard")}
+              className="h-auto min-h-9 w-full justify-start gap-2.5 py-2 text-left text-xs font-medium"
+            >
+              <UserRound
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-foreground">
+                  Üye — Lidya Su
+                </span>
+                <span className="truncate text-[11px] font-normal text-muted-foreground">
+                  Yazılım (Web &amp; Oyun) · Normal üye görünümü
+                </span>
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDemoEnter("member-mert", "/dashboard")}
+              className="h-auto min-h-9 w-full justify-start gap-2.5 py-2 text-left text-xs font-medium"
+            >
+              <Shield
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-foreground">
+                  Birim Kaptanı — Mert D.
+                </span>
+                <span className="truncate text-[11px] font-normal text-muted-foreground">
+                  Yazılım / Web Birimi · Haftalık gün bazlı özet
+                </span>
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDemoEnter("member-zeynep", "/dashboard")}
+              className="h-auto min-h-9 w-full justify-start gap-2.5 py-2 text-left text-xs font-medium"
+            >
+              <Shield
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-foreground">
+                  Departman Kaptanı — Zeynep T.
+                </span>
+                <span className="truncate text-[11px] font-normal text-muted-foreground">
+                  Yazılım Departmanı · Haftalık/aylık gün bazlı rapor ve PDF
+                </span>
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDemoEnter("member-ayse", "/dashboard")}
+              className="h-auto min-h-9 w-full justify-start gap-2.5 py-2 text-left text-xs font-medium"
+            >
+              <Shield
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-semibold text-foreground">
+                  Takım Kaptanı — Ayşe M.
+                </span>
+                <span className="truncate text-[11px] font-normal text-muted-foreground">
+                  Tüm Takım · Organizasyon, QR ve takım PDF arşivi
+                </span>
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleDemoEnter("member-lidya", "/onboarding")}
+              className="h-9 w-full justify-start gap-2.5 text-xs font-medium"
+            >
+              <Sparkles
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span>İlk Giriş Önizlemesi</span>
+            </Button>
+          </div>
+
+          <Separator />
+
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -279,20 +398,6 @@ export function LoginForm() {
             >
               {formError ? "Hata: Açık" : "Hata Önizle"}
             </Button>
-          </div>
-          <div className="flex flex-wrap gap-2 pt-0.5">
-            <Link
-              href="/dashboard"
-              className="inline-flex h-7 items-center rounded-lg border border-border bg-background px-2.5 font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              Üye Paneline Git (/dashboard)
-            </Link>
-            <Link
-              href="/captain"
-              className="inline-flex h-7 items-center rounded-lg border border-border bg-background px-2.5 font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              Kaptan Paneline Git (/captain)
-            </Link>
           </div>
         </div>
       )}

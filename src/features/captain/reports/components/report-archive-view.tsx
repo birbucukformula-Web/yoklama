@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -9,11 +9,13 @@ import {
   ExternalLink,
   Info,
   Search,
+  Shield,
   X,
 } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import type { ReportActionFeedback } from "@/src/features/captain/reports/components/report-actions";
 import { ReportArchiveTable } from "@/src/features/captain/reports/components/report-archive-table";
 import { MOCK_ARCHIVED_REPORTS } from "@/src/features/captain/reports/data/mock-reports";
@@ -23,8 +25,18 @@ import {
   openReportPdfInNewTab,
 } from "@/src/features/captain/reports/pdf/client-pdf-actions";
 import type { ArchivedMonthlyReport } from "@/src/features/captain/reports/types/report";
+import { getRoleLabel } from "@/src/features/organization/data/mock-organization";
+import {
+  canViewArchivedReport,
+  getAuthorizedScopeLabel,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
 export function ReportArchiveView() {
+  const { activeAccount } = useMemberAvatar();
+  const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const scopeLabel = getAuthorizedScopeLabel(viewer);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<ReportActionFeedback | null>(null);
@@ -43,19 +55,42 @@ export function ReportArchiveView() {
     };
   }, []);
 
+  // Strictly pre-filter immutable PDF archives to viewer's authorized organizational scope
+  const authorizedReports = useMemo(
+    () =>
+      MOCK_ARCHIVED_REPORTS.filter((report) =>
+        canViewArchivedReport(viewer, {
+          scopeType: report.scopeType,
+          departmentId: report.departmentId,
+          isLegacyRestricted: report.isLegacyRestricted,
+        })
+      ),
+    [viewer]
+  );
+
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase("tr-TR");
-  const filteredReports = MOCK_ARCHIVED_REPORTS.filter((report) => {
+  const filteredReports = authorizedReports.filter((report) => {
     if (!normalizedQuery) return true;
 
     return (
       report.title.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
       report.periodLabel.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
+      report.scopeLabel.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
       String(report.year).includes(normalizedQuery)
     );
   });
 
   async function handleViewPdf(report: ArchivedMonthlyReport) {
-    if (busyActionKey !== null) {
+    if (
+      busyActionKey !== null ||
+      report.isLegacyRestricted ||
+      !report.snapshot ||
+      !canViewArchivedReport(viewer, {
+        scopeType: report.scopeType,
+        departmentId: report.departmentId,
+        isLegacyRestricted: report.isLegacyRestricted,
+      })
+    ) {
       return;
     }
 
@@ -92,7 +127,16 @@ export function ReportArchiveView() {
   }
 
   async function handleDownloadPdf(report: ArchivedMonthlyReport) {
-    if (busyActionKey !== null) {
+    if (
+      busyActionKey !== null ||
+      report.isLegacyRestricted ||
+      !report.snapshot ||
+      !canViewArchivedReport(viewer, {
+        scopeType: report.scopeType,
+        departmentId: report.departmentId,
+        isLegacyRestricted: report.isLegacyRestricted,
+      })
+    ) {
       return;
     }
 
@@ -127,20 +171,30 @@ export function ReportArchiveView() {
             Rapor Arşivi
           </h1>
           <p className="text-sm text-muted-foreground">
-            Geçmiş aylara ait rapor anlık görüntülerini inceleme ve indirme.
+            Yetkili kapsamınızdaki geçmiş aylara ait sabit PDF anlık
+            görüntülerini inceleme ve indirme.
           </p>
         </div>
 
-        <Link
-          href="/captain/reports"
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            "h-9 w-fit gap-2 px-3.5 text-xs font-medium"
-          )}
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          <span>Aylık Raporlara Dön</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/25 bg-accent px-3 text-xs font-medium text-accent-foreground">
+            <Shield className="size-3.5 text-primary" aria-hidden="true" />
+            <span>
+              {getRoleLabel(viewer.role)} · {scopeLabel}
+            </span>
+          </span>
+
+          <Link
+            href="/captain/reports"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "h-9 w-fit gap-2 px-3.5 text-xs font-medium"
+            )}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span>Raporlara Dön</span>
+          </Link>
+        </div>
       </div>
 
       <div className="relative w-full sm:max-w-xs">
@@ -152,7 +206,7 @@ export function ReportArchiveView() {
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Dönem veya rapor adı ara..."
+          placeholder="Dönem, kapsam veya rapor adı ara..."
           aria-label="Arşivlenmiş raporlarda ara"
           className="h-9 bg-card pr-8 pl-9"
         />
@@ -236,10 +290,10 @@ export function ReportArchiveView() {
       />
 
       <p className="text-xs text-muted-foreground">
-        Not: Arşiv kayıtları geçmiş aylara ait değiştirilemez sabit örnek anlık
-        görüntülerdir; görüntülenen ve indirilen PDF belgeleri geçici demo
-        önizlemeleridir. Kalıcı arşiv depolaması ve otomatik aylık raporlama
-        sonraki aşamalarda tanımlanacaktır.
+        Not: Yalnızca yetkili organizasyon kapsamınız ({scopeLabel}) için
+        erişilebilir olan sabit örnek anlık görüntüler listelenir. Takım geneli
+        arşiv belgeleri yalnızca Takım Kaptanına açıktır; gerçek yetkilendirme
+        ve özel dosya depolama backend aşamalarında uygulanacaktır.
       </p>
     </div>
   );

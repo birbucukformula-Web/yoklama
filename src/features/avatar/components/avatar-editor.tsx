@@ -28,7 +28,7 @@ import type {
   AvatarCosmeticItem,
 } from "@/src/features/avatar/types/avatar";
 
-export function AvatarEditor() {
+function AvatarEditorInner() {
   const { savedAvatar, ownedItemIds, saveAvatar } = useMemberAvatar();
   const [activeCategory, setActiveCategory] = useState<AvatarCategory>("hair");
   const [draftConfig, setDraftConfig] =
@@ -247,4 +247,9 @@ export function AvatarEditor() {
       </Card>
     </div>
   );
+}
+
+export function AvatarEditor() {
+  const { activeAccount } = useMemberAvatar();
+  return <AvatarEditorInner key={activeAccount.id} />;
 }

@@ -1,4 +1,8 @@
 import { AVATAR_BASE_ASSET } from "@/src/features/avatar/data/starter-items";
+import {
+  getDepartmentName,
+  getMemberAssignment,
+} from "@/src/features/organization/data/mock-organization";
 import type {
   ActiveWorkshopMember,
   CurrentMemberSummary,
@@ -108,16 +112,26 @@ export function getWorkshopMemberPosition(
  * Shared mock list of currently active workshop members.
  * Member-facing only: contains displayName, avatar configuration, and scene position.
  */
+function getPublicOrgFields(memberId: string) {
+  const assignment = getMemberAssignment(memberId);
+  return {
+    departmentName: getDepartmentName(assignment.departmentId),
+    role: assignment.role,
+  };
+}
+
 export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-lidya",
     displayName: "Lidya Su",
+    ...getPublicOrgFields("member-lidya"),
     avatar: MOCK_CURRENT_MEMBER.avatar,
     position: WORKSHOP_ANCHOR_SLOTS[0],
   },
   {
     id: "member-arda",
     displayName: "Arda K.",
+    ...getPublicOrgFields("member-arda"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -138,6 +152,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-ece",
     displayName: "Ece Y.",
+    ...getPublicOrgFields("member-ece"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -158,6 +173,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-mert",
     displayName: "Mert D.",
+    ...getPublicOrgFields("member-mert"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -178,6 +194,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-selin",
     displayName: "Selin A.",
+    ...getPublicOrgFields("member-selin"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -198,6 +215,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-kerem",
     displayName: "Kerem B.",
+    ...getPublicOrgFields("member-kerem"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -218,6 +236,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-zeynep",
     displayName: "Zeynep T.",
+    ...getPublicOrgFields("member-zeynep"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {
@@ -238,6 +257,7 @@ export const MOCK_ACTIVE_WORKSHOP_MEMBERS: ActiveWorkshopMember[] = [
   {
     id: "member-can",
     displayName: "Can Ö.",
+    ...getPublicOrgFields("member-can"),
     avatar: {
       baseId: AVATAR_BASE_ASSET.id,
       items: {

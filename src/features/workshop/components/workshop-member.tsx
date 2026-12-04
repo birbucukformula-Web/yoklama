@@ -1,7 +1,9 @@
 "use client";
 
+import { Shield } from "lucide-react";
 import { cn } from "cn";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import { isCaptainRole } from "@/src/features/organization/data/mock-organization";
 import type {
   ActiveWorkshopMember,
   WorkshopCoordinate,
@@ -15,14 +17,24 @@ interface WorkshopMemberProps {
   density?: WorkshopMemberDensity;
 }
 
+/**
+ * Public live workshop participant display.
+ * Shows ONLY: avatar, name, department name, and an identical subtle Shield
+ * icon for any captain role (never unit names, seniority, timestamps, or coins).
+ */
 export function WorkshopMember({
   member,
   position,
   density = "normal",
 }: WorkshopMemberProps) {
+  const isCaptain = isCaptainRole(member.role);
+  const accessibleTitle = isCaptain
+    ? `${member.displayName} · ${member.departmentName} (Kaptan)`
+    : `${member.displayName} · ${member.departmentName}`;
+
   return (
     <div
-      title={member.displayName}
+      title={accessibleTitle}
       style={{
         left: `${position.x}%`,
         top: `${position.y}%`,
@@ -43,18 +55,36 @@ export function WorkshopMember({
         <AvatarPreview config={member.avatar} frameless />
       </div>
 
-      <span
+      <div
         className={cn(
-          "mt-0.5 max-w-20 truncate rounded-md border border-border bg-card/95 px-1.5 py-0.5 text-center font-medium text-foreground shadow-xs sm:max-w-24",
-          density === "dense"
-            ? "hidden text-[9px] leading-tight lg:inline-block"
-            : density === "compact"
-              ? "text-[10px] leading-tight"
-              : "text-[10px] leading-tight min-[375px]:text-[11px]"
+          "mt-0.5 flex max-w-28 flex-col items-center rounded-md border border-border bg-card/95 px-1.5 py-0.5 text-center shadow-xs sm:max-w-32",
+          density === "dense" && "hidden lg:flex"
         )}
       >
-        {member.displayName}
-      </span>
+        <span
+          className={cn(
+            "inline-flex max-w-full items-center gap-1 font-medium text-foreground",
+            density === "dense"
+              ? "text-[9px] leading-tight"
+              : density === "compact"
+                ? "text-[10px] leading-tight"
+                : "text-[10px] leading-tight min-[375px]:text-[11px]"
+          )}
+        >
+          {isCaptain && (
+            <Shield
+              className="size-2.5 shrink-0 text-primary min-[375px]:size-3"
+              aria-label="Kaptan"
+            />
+          )}
+          <span className="truncate">{member.displayName}</span>
+        </span>
+        {density === "normal" && (
+          <span className="hidden max-w-full truncate text-[9px] leading-tight text-muted-foreground sm:block">
+            {member.departmentName}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

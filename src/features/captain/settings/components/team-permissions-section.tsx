@@ -7,9 +7,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
 import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
+import {
+  getDepartmentName,
+  getRoleLabel,
+  isCaptainRole,
+} from "@/src/features/organization/data/mock-organization";
 
-const CAPTAIN_MEMBERS = MOCK_CAPTAIN_MEMBERS.filter(
-  (member) => member.role === "captain"
+const CAPTAIN_MEMBERS = MOCK_CAPTAIN_MEMBERS.filter((member) =>
+  isCaptainRole(member.role)
 ).sort((a, b) => a.fullName.localeCompare(b.fullName, "tr-TR"));
 
 export function TeamPermissionsSection() {
@@ -43,13 +48,14 @@ export function TeamPermissionsSection() {
               aria-hidden="true"
             />
             <div className="space-y-1">
-              <p className="font-semibold">Tek Hesaplı Rol Modeli</p>
+              <p className="font-semibold">
+                Tek Hesaplı 4 Rol &amp; Organizasyon Hiyerarşisi
+              </p>
               <p>
-                Yoklama&apos;da yalnızca <strong>Üye (member)</strong> ve{" "}
-                <strong>Kaptan (captain)</strong> rolleri bulunur. Ayrı kaptan
-                hesabı açılmaz; kaptanlar aynı zamanda normal ekip üyesi olarak
-                canlı atölye, QR yoklama, avatar, coin, mağaza ve envanter
-                özelliklerine erişmeye devam eder.
+                Yoklama&apos;da <strong>Takım → Departman → Birim → Üye</strong>{" "}
+                yapısı ve dört rol bulunur. Ayrı kaptan hesabı açılmaz; tüm
+                kaptan rolleri normal ekip üyesi özelliklerine erişmeye devam
+                eder.
               </p>
             </div>
           </div>
@@ -61,20 +67,41 @@ export function TeamPermissionsSection() {
               Üye (member)
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Canlı atölye görünümü, QR ile giriş/çıkış, avatar özelleştirme,
-              kozmetik mağaza, envanter ve kişisel ayarlara erişir. Detaylı ekip
-              yoklama kayıtlarına erişemez.
+              Canlı atölye, QR yoklama, kişisel özet, avatar, mağaza, envanter
+              ve kişisel ayarlara erişir. Yönetim paneline erişemez.
             </p>
           </div>
 
           <div className="space-y-1.5 rounded-xl border border-border bg-background p-3.5">
             <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
-              Kaptan (captain)
+              Birim Kaptanı (unit_captain)
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Tüm üye özelliklerine ek olarak Kaptan Paneli, Üye Yönetimi,
-              Yoklama Kayıtları, Haftalık QR, Aylık Raporlar &amp; Arşiv, İşlem
-              Logları ve Kaptan Ayarlarına erişir.
+              Sorumlu olduğu birimin haftalık gün bazlı katılım göstergelerini
+              görür; bireysel süreler, giriş-çıkış saatleri, aylık PDF arşivi ve
+              eş/üst kaptan kayıtları bu rolde kapalıdır.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 rounded-xl border border-border bg-background p-3.5">
+            <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
+              Departman Kaptanı (department_captain)
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Departmanındaki tüm birimleri ve birimsiz üyeleri, haftalık ve
+              aylık gün bazlı raporları ve departman PDF arşivini görüntüler;
+              bireysel oturum süreleri standart raporlarda gösterilmez.
+            </p>
+          </div>
+
+          <div className="space-y-1.5 rounded-xl border border-border bg-background p-3.5">
+            <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
+              Takım Kaptanı (team_captain)
+            </span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Tüm departman ve birimlere, takım geneli gün bazlı rapor ve PDF
+              arşivine, gerektiğinde ayrı detaylı oturum kayıtlarına, genel QR
+              yönetimine, işlem loglarına ve organizasyon yönetimine erişir.
             </p>
           </div>
         </div>
@@ -108,13 +135,14 @@ export function TeamPermissionsSection() {
                       {captain.fullName}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
+                      {getDepartmentName(captain.departmentId)} ·{" "}
                       {captain.email}
                     </p>
                   </div>
                 </div>
 
                 <span className="inline-flex shrink-0 items-center rounded-full border border-primary/25 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
-                  Kaptan
+                  {getRoleLabel(captain.role)}
                 </span>
               </div>
             ))}
@@ -122,10 +150,10 @@ export function TeamPermissionsSection() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Güvenlik Notu: Herkese açık kayıt kapalıdır ve kullanıcılar kendilerine
-          kaptan yetkisi veremez. Bu ekran yalnızca rol yapısını gösteren bir
-          frontend önizlemesidir; gerçek kimlik doğrulama ve yetkilendirme
-          Faz 05 aşamasında sunucu tarafında uygulanacaktır.
+          Güvenlik Notu: Herkese açık kayıt kapalıdır, kullanıcılar kendilerini
+          terfi ettiremez ve alt düzey kaptanlar üst düzey rolleri düzenleyemez.
+          Gerçek kimlik doğrulama, yetkilendirme ve RLS Faz 05 aşamasında
+          sunucu tarafında uygulanacaktır.
         </p>
       </CardContent>
     </Card>

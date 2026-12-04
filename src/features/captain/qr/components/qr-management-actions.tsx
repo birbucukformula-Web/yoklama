@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface QrManagementActionsProps {
+  canRenewGlobalQr: boolean;
   actionNotice: string | null;
   onRenewPreview: () => void;
   onDownloadPlaceholder: () => void;
@@ -12,6 +13,7 @@ interface QrManagementActionsProps {
 }
 
 export function QrManagementActions({
+  canRenewGlobalQr,
   actionNotice,
   onRenewPreview,
   onDownloadPlaceholder,
@@ -27,14 +29,16 @@ export function QrManagementActions({
 
       <CardContent className="space-y-4">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
-          <Button
-            type="button"
-            onClick={onRenewPreview}
-            className="h-10 w-full gap-2 px-4 text-xs font-medium sm:w-auto"
-          >
-            <RefreshCw className="size-4" aria-hidden="true" />
-            <span>QR Kodunu Yenile</span>
-          </Button>
+          {canRenewGlobalQr && (
+            <Button
+              type="button"
+              onClick={onRenewPreview}
+              className="h-10 w-full gap-2 px-4 text-xs font-medium sm:w-auto"
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              <span>QR Kodunu Yenile</span>
+            </Button>
+          )}
 
           <Button
             type="button"
@@ -56,6 +60,14 @@ export function QrManagementActions({
             <span>Yazdır</span>
           </Button>
         </div>
+
+        {!canRenewGlobalQr && (
+          <p className="text-xs text-muted-foreground">
+            Not: Tüm ekip için tek ortak atölye QR kodu kullanılır. Genel QR
+            yenileme işlemi demo politikasında yalnızca Takım Kaptanı yetkisine
+            tanımlıdır.
+          </p>
+        )}
 
         {actionNotice && (
           <div

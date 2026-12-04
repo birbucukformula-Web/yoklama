@@ -1,7 +1,6 @@
-import { CalendarCheck, Clock, Users } from "lucide-react";
+import { Calendar, CalendarCheck, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import type { MonthlyAttendanceReport } from "@/src/features/captain/reports/types/report";
-import { formatTotalDuration } from "@/src/features/captain/reports/utils/report-calculations";
 
 interface ReportSummaryCardsProps {
   report: MonthlyAttendanceReport;
@@ -17,10 +16,10 @@ export function ReportSummaryCards({ report }: ReportSummaryCardsProps) {
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              Tamamlanan Oturum
+              Toplam Katılım Günü
             </p>
             <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {report.totalCompletedSessions}
+              {report.totalAttendanceDays} gün
             </p>
           </div>
         </CardContent>
@@ -50,14 +49,14 @@ export function ReportSummaryCards({ report }: ReportSummaryCardsProps) {
       <Card className="h-full border border-border bg-card py-0 ring-0 sm:col-span-2 lg:col-span-1">
         <CardContent className="flex items-center gap-4 p-5">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
-            <Clock className="size-5" aria-hidden="true" />
+            <Calendar className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              Toplam Katılım Süresi
+              Aktif Atölye Günü
             </p>
             <p className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
-              {formatTotalDuration(report.totalCompletedDurationMinutes)}
+              {report.activeWorkshopDayCount} gün
             </p>
           </div>
         </CardContent>

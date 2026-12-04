@@ -13,11 +13,6 @@ import {
 } from "@/src/config/navigation";
 import type { AppShellVariant } from "@/src/components/layout/app-sidebar";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
-import { MOCK_CURRENT_MEMBER } from "@/src/features/workshop/data/mock-workshop";
-
-// Shared mock profile values until authentication is implemented.
-const MOCK_USER_NAME = MOCK_CURRENT_MEMBER.displayName;
-const MOCK_USER_INITIALS = MOCK_CURRENT_MEMBER.initials;
 
 interface AppNavbarProps {
   variant: AppShellVariant;
@@ -33,7 +28,7 @@ export function AppNavbar({
   onOpenMobileMenu,
 }: AppNavbarProps) {
   const pathname = usePathname();
-  const { coinBalance } = useMemberAvatar();
+  const { activeAccount, coinBalance } = useMemberAvatar();
   const navItems =
     variant === "captain" ? captainNavigation : memberNavigation;
   const pageTitle = getPageTitle(
@@ -117,11 +112,11 @@ export function AppNavbar({
         <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-1.5 py-1 min-[375px]:px-2">
           <Avatar size="sm">
             <AvatarFallback className="bg-accent text-[11px] font-semibold text-accent-foreground">
-              {MOCK_USER_INITIALS}
+              {activeAccount.initials}
             </AvatarFallback>
           </Avatar>
           <span className="hidden max-w-28 truncate text-sm font-medium text-foreground md:inline">
-            {MOCK_USER_NAME}
+            {activeAccount.fullName}
           </span>
         </div>
       </div>
