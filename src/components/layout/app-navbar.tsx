@@ -44,15 +44,15 @@ export function AppNavbar({
   const homeHref = variant === "captain" ? "/captain" : "/dashboard";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-2.5 min-[375px]:gap-2 min-[375px]:px-4 sm:gap-3 sm:px-6">
+      <div className="flex min-w-0 items-center gap-1.5 min-[375px]:gap-2 sm:gap-3">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={onOpenMobileMenu}
           aria-label="Menüyü aç"
-          className="lg:hidden"
+          className="size-8 shrink-0 min-[375px]:size-9 lg:hidden"
         >
           <Menu className="size-5" aria-hidden="true" />
         </Button>
@@ -74,7 +74,7 @@ export function AppNavbar({
 
         <Link
           href={homeHref}
-          className="shrink-0 text-base font-bold tracking-tight text-foreground lg:hidden"
+          className="shrink-0 text-[15px] font-bold tracking-tight text-foreground min-[375px]:text-base lg:hidden"
         >
           YOKLAMA
         </Link>
@@ -89,14 +89,14 @@ export function AppNavbar({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-1 min-[375px]:gap-1.5 sm:gap-2.5">
         {variant === "member" && (
           <div
             aria-label={`Kişisel coin bakiyesi: ${coinBalance} (örnek veri)`}
             title="Örnek coin bakiyesi"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-semibold text-foreground"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground min-[375px]:gap-1.5 min-[375px]:px-2.5 min-[375px]:text-sm"
           >
-            <Coins className="size-4 text-primary" aria-hidden="true" />
+            <Coins className="size-3.5 text-primary min-[375px]:size-4" aria-hidden="true" />
             <span>{coinBalance}</span>
           </div>
         )}
@@ -109,11 +109,12 @@ export function AppNavbar({
           size="icon"
           aria-label="Bildirimler (Henüz aktif değil)"
           title="Bildirimler yakında eklenecektir"
+          className="size-8 min-[375px]:size-9"
         >
           <Bell className="size-4" aria-hidden="true" />
         </Button>
 
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-2 py-1">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-1.5 py-1 min-[375px]:px-2">
           <Avatar size="sm">
             <AvatarFallback className="bg-accent text-[11px] font-semibold text-accent-foreground">
               {MOCK_USER_INITIALS}

@@ -52,24 +52,47 @@ export const MOCK_CURRENT_MEMBER: CurrentMemberSummary = {
  * via getWorkshopMemberPosition so ~100 members can be placed without a game engine.
  */
 const WORKSHOP_ANCHOR_SLOTS: WorkshopCoordinate[] = [
-  { x: 20, y: 56 },
-  { x: 35, y: 62 },
-  { x: 52, y: 48 },
-  { x: 68, y: 66 },
-  { x: 82, y: 58 },
-  { x: 28, y: 80 },
-  { x: 56, y: 82 },
-  { x: 78, y: 82 },
-  { x: 44, y: 74 },
-  { x: 88, y: 72 },
-  { x: 14, y: 70 },
-  { x: 66, y: 46 },
+  { x: 16, y: 46 },
+  { x: 35, y: 50 },
+  { x: 54, y: 40 },
+  { x: 72, y: 52 },
+  { x: 86, y: 44 },
+  { x: 24, y: 80 },
+  { x: 52, y: 82 },
+  { x: 80, y: 80 },
+  { x: 40, y: 68 },
+  { x: 88, y: 66 },
+  { x: 14, y: 66 },
+  { x: 64, y: 66 },
 ];
 
 export function getWorkshopMemberPosition(
   index: number,
-  explicitPosition?: WorkshopCoordinate
+  explicitPosition?: WorkshopCoordinate,
+  totalCount = WORKSHOP_ANCHOR_SLOTS.length
 ): WorkshopCoordinate {
+  // For large active crowds (>12 members), distribute all members evenly across
+  // a collision-free floor grid so up to ~100 members never share duplicate coordinates.
+  if (totalCount > WORKSHOP_ANCHOR_SLOTS.length) {
+    const columns = Math.min(12, Math.max(5, Math.ceil(Math.sqrt(totalCount * 1.55))));
+    const rows = Math.max(1, Math.ceil(totalCount / columns));
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    const xMin = 7;
+    const xMax = 93;
+    const yMin = 28;
+    const yMax = 90;
+
+    const xStep = columns > 1 ? (xMax - xMin) / (columns - 1) : 0;
+    const yStep = rows > 1 ? (yMax - yMin) / (rows - 1) : 0;
+    const stagger = row % 2 === 1 && columns > 2 ? xStep * 0.18 : 0;
+
+    return {
+      x: Number(Math.min(xMax, xMin + col * xStep + stagger).toFixed(2)),
+      y: Number((yMin + row * yStep).toFixed(2)),
+    };
+  }
+
   if (explicitPosition) {
     return explicitPosition;
   }
@@ -78,15 +101,7 @@ export function getWorkshopMemberPosition(
     return WORKSHOP_ANCHOR_SLOTS[index];
   }
 
-  const overflowIndex = index - WORKSHOP_ANCHOR_SLOTS.length;
-  const columns = 10;
-  const col = overflowIndex % columns;
-  const row = Math.floor(overflowIndex / columns);
-
-  return {
-    x: 10 + col * 8.8,
-    y: Math.min(88, 38 + (row % 6) * 9),
-  };
+  return WORKSHOP_ANCHOR_SLOTS[index % WORKSHOP_ANCHOR_SLOTS.length];
 }
 
 /**

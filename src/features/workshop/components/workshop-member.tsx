@@ -7,19 +7,22 @@ import type {
   WorkshopCoordinate,
 } from "@/src/features/workshop/types/workshop";
 
+export type WorkshopMemberDensity = "normal" | "compact" | "dense";
+
 interface WorkshopMemberProps {
   member: ActiveWorkshopMember;
   position: WorkshopCoordinate;
-  compact?: boolean;
+  density?: WorkshopMemberDensity;
 }
 
 export function WorkshopMember({
   member,
   position,
-  compact = false,
+  density = "normal",
 }: WorkshopMemberProps) {
   return (
     <div
+      title={member.displayName}
       style={{
         left: `${position.x}%`,
         top: `${position.y}%`,
@@ -30,9 +33,11 @@ export function WorkshopMember({
       <div
         className={cn(
           "shrink-0",
-          compact
-            ? "size-8 sm:size-10"
-            : "size-11 sm:size-14 md:size-16"
+          density === "dense"
+            ? "size-5 sm:size-7 md:size-8"
+            : density === "compact"
+              ? "size-8 sm:size-10"
+              : "size-10 min-[375px]:size-11 sm:size-14 md:size-16"
         )}
       >
         <AvatarPreview config={member.avatar} frameless />
@@ -41,7 +46,11 @@ export function WorkshopMember({
       <span
         className={cn(
           "mt-0.5 max-w-20 truncate rounded-md border border-border bg-card/95 px-1.5 py-0.5 text-center font-medium text-foreground shadow-xs sm:max-w-24",
-          compact ? "text-[10px] leading-tight" : "text-[11px] leading-tight"
+          density === "dense"
+            ? "hidden text-[9px] leading-tight lg:inline-block"
+            : density === "compact"
+              ? "text-[10px] leading-tight"
+              : "text-[10px] leading-tight min-[375px]:text-[11px]"
         )}
       >
         {member.displayName}

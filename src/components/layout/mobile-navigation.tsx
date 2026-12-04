@@ -71,7 +71,7 @@ export function MobileNavigation({
 
       <nav
         aria-label="Alt navigasyon"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <div className="grid h-16 grid-cols-4">
           {bottomItems.map((item) => {

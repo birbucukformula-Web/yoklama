@@ -20,7 +20,12 @@ interface WorkshopSceneProps {
 
 export function WorkshopScene({ members, status }: WorkshopSceneProps) {
   const isEmpty = members.length === 0;
-  const useCompactAvatars = members.length > 20;
+  const density =
+    members.length > 40
+      ? "dense"
+      : members.length > 16
+        ? "compact"
+        : "normal";
 
   return (
     <Card className="overflow-hidden border border-border bg-card py-0 ring-0">
@@ -45,8 +50,12 @@ export function WorkshopScene({ members, status }: WorkshopSceneProps) {
               <WorkshopMember
                 key={member.id}
                 member={member}
-                position={getWorkshopMemberPosition(index, member.position)}
-                compact={useCompactAvatars}
+                position={getWorkshopMemberPosition(
+                  index,
+                  member.position,
+                  members.length
+                )}
+                density={density}
               />
             ))}
           </div>

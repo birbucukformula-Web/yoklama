@@ -31,7 +31,9 @@ export function AppShell({ variant, children }: AppShellProps) {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="flex-1 p-4 pb-20 sm:p-6 lg:pb-6">{children}</main>
+        <main className="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6">
+          {children}
+        </main>
       </div>
 
       <MobileNavigation
