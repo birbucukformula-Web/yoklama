@@ -30,6 +30,14 @@ import {
   getReportingDateKey,
   qualifiesForProvisionalAttendanceDay,
 } from "@/src/features/captain/reports/utils/report-calculations";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
+import { createInitialDemoNotifications } from "@/src/features/notifications/data/mock-notifications";
+import type { DemoNotification } from "@/src/features/notifications/types/notification";
+import { INITIAL_NOTIFICATION_PREFERENCES } from "@/src/features/settings/data/mock-settings";
+import type {
+  NotificationPreferenceId,
+  NotificationPreferencesState,
+} from "@/src/features/settings/types/settings";
 import {
   getDepartmentName,
   getMemberAssignment,
@@ -73,6 +81,8 @@ export interface DemoAccountState {
   readonly savedAvatar: AvatarConfiguration;
   readonly coinBalance: number;
   readonly ownedItemIds: readonly string[];
+  readonly notifications: readonly DemoNotification[];
+  readonly notificationPreferences: NotificationPreferencesState;
 }
 
 export interface DemoAttendanceActionResult {
@@ -117,6 +127,14 @@ export interface MemberAvatarContextValue {
   personalAttendanceSummary: PersonalAttendanceSummary;
   performDemoCheckIn: () => DemoAttendanceActionResult;
   performDemoCheckOut: () => DemoAttendanceActionResult;
+
+  // Per-account synthetic demo notifications & preferences (isolated per account)
+  notifications: readonly DemoNotification[];
+  unreadNotificationCount: number;
+  notificationPreferences: NotificationPreferencesState;
+  toggleNotificationPreference: (id: NotificationPreferenceId) => void;
+  markNotificationAsRead: (notificationId: string) => void;
+  markAllNotificationsAsRead: () => void;
 }
 
 function cloneAvatar(config: AvatarConfiguration): AvatarConfiguration {
@@ -173,6 +191,8 @@ function buildDemoAccount(
     // Equal baseline demo coin balance across all roles (no captain coin privilege)
     coinBalance: MOCK_CURRENT_MEMBER.coinBalance,
     ownedItemIds: [...ownedItemIds],
+    notifications: IS_DEMO_MODE ? createInitialDemoNotifications() : [],
+    notificationPreferences: { ...INITIAL_NOTIFICATION_PREFERENCES },
   };
 }
 
@@ -508,6 +528,7 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   const activeWorkshopMembers = useMemo<readonly ActiveWorkshopMember[]>(() => {
     const seen = new Set<string>();
     const active: ActiveWorkshopMember[] = [];
+    let dynamicSlotOffset = 0;
 
     for (const record of syncedAttendanceRecords) {
       if (record.status !== "active" || seen.has(record.memberId)) {
@@ -516,9 +537,12 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       seen.add(record.memberId);
 
       const assignment = getMemberAssignment(record.memberId);
+      const presetPosition = WORKSHOP_SLOTS_BY_MEMBER_ID.get(record.memberId);
       const fallbackPosition =
-        WORKSHOP_SLOTS_BY_MEMBER_ID.get(record.memberId) ??
-        getWorkshopMemberPosition(active.length);
+        presetPosition ??
+        getWorkshopMemberPosition(
+          WORKSHOP_SLOTS_BY_MEMBER_ID.size + dynamicSlotOffset++
+        );
 
       active.push({
         id: record.memberId,
@@ -627,6 +651,84 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     return { ok: true, action: "check_out", record: completedRecord };
   }, [state.activeAccountId, state.attendanceRecords]);
 
+  const visibleNotifications = useMemo<readonly DemoNotification[]>(
+    () =>
+      activeAccountState.notifications.filter(
+        (item) => activeAccountState.notificationPreferences[item.category]
+      ),
+    [
+      activeAccountState.notificationPreferences,
+      activeAccountState.notifications,
+    ]
+  );
+
+  const unreadNotificationCount = useMemo(
+    () => visibleNotifications.filter((item) => !item.read).length,
+    [visibleNotifications]
+  );
+
+  const toggleNotificationPreference = useCallback(
+    (id: NotificationPreferenceId) => {
+      setState((previous) => {
+        const accountId = previous.activeAccountId;
+        const account = previous.accounts[accountId];
+        return {
+          ...previous,
+          accounts: {
+            ...previous.accounts,
+            [accountId]: {
+              ...account,
+              notificationPreferences: {
+                ...account.notificationPreferences,
+                [id]: !account.notificationPreferences[id],
+              },
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const markNotificationAsRead = useCallback((notificationId: string) => {
+    setState((previous) => {
+      const accountId = previous.activeAccountId;
+      const account = previous.accounts[accountId];
+      return {
+        ...previous,
+        accounts: {
+          ...previous.accounts,
+          [accountId]: {
+            ...account,
+            notifications: account.notifications.map((item) =>
+              item.id === notificationId ? { ...item, read: true } : item
+            ),
+          },
+        },
+      };
+    });
+  }, []);
+
+  const markAllNotificationsAsRead = useCallback(() => {
+    setState((previous) => {
+      const accountId = previous.activeAccountId;
+      const account = previous.accounts[accountId];
+      return {
+        ...previous,
+        accounts: {
+          ...previous.accounts,
+          [accountId]: {
+            ...account,
+            notifications: account.notifications.map((item) => ({
+              ...item,
+              read: true,
+            })),
+          },
+        },
+      };
+    });
+  }, []);
+
   const value = useMemo<MemberAvatarContextValue>(
     () => ({
       activeAccount: activeAccountState.profile,
@@ -646,9 +748,16 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       personalAttendanceSummary,
       performDemoCheckIn,
       performDemoCheckOut,
+      notifications: visibleNotifications,
+      unreadNotificationCount,
+      notificationPreferences: activeAccountState.notificationPreferences,
+      toggleNotificationPreference,
+      markNotificationAsRead,
+      markAllNotificationsAsRead,
     }),
     [
       activeAccountState.coinBalance,
+      activeAccountState.notificationPreferences,
       activeAccountState.ownedItemIds,
       activeAccountState.profile,
       activeAccountState.savedAvatar,
@@ -658,6 +767,8 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       currentActiveSession,
       equipItem,
       isCurrentUserCheckedIn,
+      markAllNotificationsAsRead,
+      markNotificationAsRead,
       performDemoCheckIn,
       performDemoCheckOut,
       personalAttendanceSummary,
@@ -665,6 +776,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       saveAvatar,
       selectDemoAccount,
       syncedAttendanceRecords,
+      toggleNotificationPreference,
+      unreadNotificationCount,
+      visibleNotifications,
     ]
   );
 
@@ -680,6 +794,9 @@ export function useMemberAvatar(): MemberAvatarContextValue {
 
   if (!context) {
     const fallbackAccount = INITIAL_ACCOUNTS["member-lidya"];
+    const fallbackNotifications = fallbackAccount.notifications.filter(
+      (item) => fallbackAccount.notificationPreferences[item.category]
+    );
     return {
       activeAccount: fallbackAccount.profile,
       availableDemoAccounts: [
@@ -706,6 +823,13 @@ export function useMemberAvatar(): MemberAvatarContextValue {
       ),
       performDemoCheckIn: () => ({ ok: false, action: "check_in" }),
       performDemoCheckOut: () => ({ ok: false, action: "check_out" }),
+      notifications: fallbackNotifications,
+      unreadNotificationCount: fallbackNotifications.filter((n) => !n.read)
+        .length,
+      notificationPreferences: fallbackAccount.notificationPreferences,
+      toggleNotificationPreference: () => {},
+      markNotificationAsRead: () => {},
+      markAllNotificationsAsRead: () => {},
     };
   }
 

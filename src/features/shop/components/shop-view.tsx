@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Backpack, Coins, ShoppingBag } from "lucide-react";
 import { cn } from "cn";
@@ -11,6 +11,7 @@ import { PurchaseConfirmation } from "@/src/features/shop/components/purchase-co
 import { PurchaseResult } from "@/src/features/shop/components/purchase-result";
 import { ShopCategoryFilter } from "@/src/features/shop/components/shop-category-filter";
 import { ShopItemCard } from "@/src/features/shop/components/shop-item-card";
+import { ShopItemPreviewModal } from "@/src/features/shop/components/shop-item-preview-modal";
 import { MOCK_SHOP_ITEMS } from "@/src/features/shop/data/mock-shop-items";
 import type {
   ShopCategoryFilterValue,
@@ -18,33 +19,44 @@ import type {
 } from "@/src/features/shop/types/shop";
 
 export function ShopView() {
-  const { coinBalance, ownedItemIds, purchaseItem } = useMemberAvatar();
+  const { savedAvatar, coinBalance, ownedItemIds, purchaseItem, equipItem } =
+    useMemberAvatar();
   const [activeCategory, setActiveCategory] =
     useState<ShopCategoryFilterValue>("all");
+  const [previewItem, setPreviewItem] = useState<ShopCosmeticItem | null>(null);
   const [pendingItem, setPendingItem] = useState<ShopCosmeticItem | null>(null);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [completedPurchase, setCompletedPurchase] = useState<{
     item: ShopCosmeticItem;
     remainingBalance: number;
+    equipped: boolean;
   } | null>(null);
+  const isConfirmingRef = useRef(false);
 
   const filteredItems =
     activeCategory === "all"
       ? MOCK_SHOP_ITEMS
       : MOCK_SHOP_ITEMS.filter((item) => item.category === activeCategory);
 
+  function handlePreviewItem(item: ShopCosmeticItem) {
+    setPreviewItem(item);
+  }
+
   function handleRequestPurchase(item: ShopCosmeticItem) {
+    isConfirmingRef.current = false;
     setPurchaseError(null);
     setPendingItem(item);
   }
 
   function handleConfirmPurchase() {
-    if (!pendingItem) {
+    if (!pendingItem || isConfirmingRef.current) {
       return;
     }
 
+    isConfirmingRef.current = true;
     const outcome = purchaseItem(pendingItem.id);
     if (!outcome.ok) {
+      isConfirmingRef.current = false;
       if (outcome.reason === "already_owned") {
         setPurchaseError("Bu eşyaya zaten sahipsin.");
       } else if (outcome.reason === "insufficient_balance") {
@@ -60,7 +72,25 @@ export function ShopView() {
     setCompletedPurchase({
       item: outcome.item,
       remainingBalance: outcome.remainingBalance,
+      equipped: false,
     });
+    isConfirmingRef.current = false;
+  }
+
+  function handleEquipPurchasedItem() {
+    if (!completedPurchase || completedPurchase.equipped) {
+      return;
+    }
+
+    const equipped = equipItem(
+      completedPurchase.item.category,
+      completedPurchase.item.id
+    );
+    if (equipped) {
+      setCompletedPurchase((previous) =>
+        previous ? { ...previous, equipped: true } : null
+      );
+    }
   }
 
   return (
@@ -71,7 +101,7 @@ export function ShopView() {
             Mağaza
           </h1>
           <p className="text-sm text-muted-foreground">
-            Avatarın için kozmetik eşyalar satın al.
+            Avatarın için kozmetik eşyaları üzerinde dene ve satın al.
           </p>
         </div>
 
@@ -129,6 +159,7 @@ export function ShopView() {
                 item={item}
                 isOwned={isOwned}
                 canAfford={canAfford}
+                onPreviewItem={handlePreviewItem}
                 onRequestPurchase={handleRequestPurchase}
               />
             );
@@ -141,8 +172,18 @@ export function ShopView() {
         önizlemesidir; sayfa yenilendiğinde başlangıç durumuna döner.
       </p>
 
+      <ShopItemPreviewModal
+        item={previewItem}
+        savedAvatar={savedAvatar}
+        coinBalance={coinBalance}
+        isOwned={previewItem ? ownedItemIds.includes(previewItem.id) : false}
+        onRequestPurchase={handleRequestPurchase}
+        onClose={() => setPreviewItem(null)}
+      />
+
       <PurchaseConfirmation
         item={pendingItem}
+        savedAvatar={savedAvatar}
         coinBalance={coinBalance}
         isAlreadyOwned={
           pendingItem ? ownedItemIds.includes(pendingItem.id) : false
@@ -150,6 +191,7 @@ export function ShopView() {
         errorMessage={purchaseError}
         onConfirm={handleConfirmPurchase}
         onCancel={() => {
+          isConfirmingRef.current = false;
           setPendingItem(null);
           setPurchaseError(null);
         }}
@@ -157,7 +199,16 @@ export function ShopView() {
 
       <PurchaseResult
         item={completedPurchase?.item ?? null}
+        savedAvatar={savedAvatar}
         remainingBalance={completedPurchase?.remainingBalance ?? coinBalance}
+        isEquippedNow={
+          Boolean(completedPurchase?.equipped) ||
+          (completedPurchase
+            ? savedAvatar.items[completedPurchase.item.category] ===
+              completedPurchase.item.id
+            : false)
+        }
+        onEquipNow={handleEquipPurchasedItem}
         onClose={() => setCompletedPurchase(null)}
       />
     </div>

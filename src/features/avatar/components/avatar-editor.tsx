@@ -31,10 +31,17 @@ import type {
 function AvatarEditorInner() {
   const { savedAvatar, ownedItemIds, saveAvatar } = useMemberAvatar();
   const [activeCategory, setActiveCategory] = useState<AvatarCategory>("hair");
+  const [prevSavedAvatar, setPrevSavedAvatar] =
+    useState<AvatarConfiguration>(savedAvatar);
   const [draftConfig, setDraftConfig] =
     useState<AvatarConfiguration>(savedAvatar);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+
+  if (prevSavedAvatar !== savedAvatar) {
+    setPrevSavedAvatar(savedAvatar);
+    setDraftConfig(savedAvatar);
+  }
 
   const activeCategoryDef =
     AVATAR_CATEGORIES.find((cat) => cat.id === activeCategory) ??

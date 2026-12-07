@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Coins, Menu, PanelLeft } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Coins, Menu, PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/src/components/shared/theme-toggle";
 import {
@@ -12,7 +11,9 @@ import {
   memberNavigation,
 } from "@/src/config/navigation";
 import type { AppShellVariant } from "@/src/components/layout/app-sidebar";
+import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
+import { NotificationPanel } from "@/src/features/notifications/components/notification-panel";
 
 interface AppNavbarProps {
   variant: AppShellVariant;
@@ -28,7 +29,7 @@ export function AppNavbar({
   onOpenMobileMenu,
 }: AppNavbarProps) {
   const pathname = usePathname();
-  const { activeAccount, coinBalance } = useMemberAvatar();
+  const { activeAccount, savedAvatar, coinBalance } = useMemberAvatar();
   const navItems =
     variant === "captain" ? captainNavigation : memberNavigation;
   const pageTitle = getPageTitle(
@@ -39,7 +40,7 @@ export function AppNavbar({
   const homeHref = variant === "captain" ? "/captain" : "/dashboard";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-2.5 min-[375px]:gap-2 min-[375px]:px-4 sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-1.5 border-b border-border bg-card px-2.5 min-[375px]:gap-2 min-[375px]:px-4 sm:gap-3 sm:px-6">
       <div className="flex min-w-0 items-center gap-1.5 min-[375px]:gap-2 sm:gap-3">
         <Button
           type="button"
@@ -98,23 +99,15 @@ export function AppNavbar({
 
         <ThemeToggle />
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Bildirimler (Henüz aktif değil)"
-          title="Bildirimler yakında eklenecektir"
-          className="size-8 min-[375px]:size-9"
-        >
-          <Bell className="size-4" aria-hidden="true" />
-        </Button>
+        <NotificationPanel variant={variant} />
 
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-1.5 py-1 min-[375px]:px-2">
-          <Avatar size="sm">
-            <AvatarFallback className="bg-accent text-[11px] font-semibold text-accent-foreground">
-              {activeAccount.initials}
-            </AvatarFallback>
-          </Avatar>
+        <div
+          aria-label={`Aktif hesap: ${activeAccount.fullName}`}
+          className="flex items-center gap-2 rounded-lg border border-border bg-background px-1.5 py-1 min-[375px]:px-2"
+        >
+          <div className="size-7 shrink-0 overflow-hidden rounded-full border border-border bg-accent/60 p-0.5">
+            <AvatarPreview config={savedAvatar} frameless />
+          </div>
           <span className="hidden max-w-28 truncate text-sm font-medium text-foreground md:inline">
             {activeAccount.fullName}
           </span>

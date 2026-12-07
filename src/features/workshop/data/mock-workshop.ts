@@ -1,5 +1,6 @@
 import { AVATAR_BASE_ASSET } from "@/src/features/avatar/data/starter-items";
 import {
+  MOCK_DEPARTMENTS,
   getDepartmentName,
   getMemberAssignment,
 } from "@/src/features/organization/data/mock-organization";
@@ -329,3 +330,130 @@ export const MOCK_UPCOMING_WORKSHOPS: UpcomingWorkshopActivity[] = [
     status: "planned",
   },
 ];
+
+const CROWD_FIRST_NAMES = [
+  "Deniz",
+  "Emir",
+  "Beren",
+  "Kuzey",
+  "Mira",
+  "Yaren",
+  "Alp",
+  "İdil",
+  "Ege",
+  "Nehir",
+  "Kaan",
+  "Duru",
+  "Tuna",
+  "Ada",
+  "Rüzgar",
+  "Lara",
+  "Uras",
+  "Nil",
+  "Poyraz",
+  "Ceylin",
+] as const;
+
+const CROWD_LAST_INITIALS = [
+  "A.",
+  "B.",
+  "C.",
+  "Ç.",
+  "D.",
+  "E.",
+  "G.",
+  "K.",
+  "M.",
+  "Ö.",
+  "S.",
+  "Ş.",
+  "T.",
+  "Ü.",
+  "Y.",
+] as const;
+
+const CROWD_HAIR_IDS = [
+  "hair-short",
+  "hair-medium",
+  "hair-curly",
+  "hair-bob",
+] as const;
+const CROWD_TOP_IDS = [
+  "top-tshirt",
+  "top-hoodie",
+  "top-sweater",
+  "top-jacket",
+] as const;
+const CROWD_BOTTOM_IDS = [
+  "bottom-pants",
+  "bottom-shorts",
+  "bottom-cargo",
+] as const;
+const CROWD_ACCESSORY_IDS = [
+  "accessory-none",
+  "accessory-none",
+  "accessory-glasses",
+  "accessory-beanie",
+  "accessory-headphones",
+] as const;
+const CROWD_TOP_COLORS = [
+  "#DC2626",
+  "#2563EB",
+  "#15803D",
+  "#3F3F46",
+  "#71717A",
+] as const;
+const CROWD_HAIR_COLORS = ["#27272A", "#4A3222", "#8B5E3C", "#D4A359"] as const;
+
+/**
+ * Deterministically builds a synthetic active crowd (e.g., 25, 50, or 100 active members)
+ * for demo stress-testing without mutating real attendance state or duplicating members.
+ * Real active members are always preserved first in their existing order.
+ */
+export function buildSyntheticWorkshopCrowd(
+  baseMembers: readonly ActiveWorkshopMember[],
+  targetCount: number
+): ActiveWorkshopMember[] {
+  if (targetCount <= baseMembers.length) {
+    return [...baseMembers];
+  }
+
+  const result: ActiveWorkshopMember[] = [...baseMembers];
+  const extraNeeded = targetCount - baseMembers.length;
+
+  for (let i = 0; i < extraNeeded; i += 1) {
+    const firstName = CROWD_FIRST_NAMES[i % CROWD_FIRST_NAMES.length];
+    const lastInitial =
+      CROWD_LAST_INITIALS[(i * 3 + Math.floor(i / 5)) % CROWD_LAST_INITIALS.length];
+    const dept = MOCK_DEPARTMENTS[i % MOCK_DEPARTMENTS.length];
+
+    result.push({
+      id: `demo-crowd-member-${i + 1}`,
+      displayName: `${firstName} ${lastInitial}`,
+      departmentName: dept.name,
+      role: "member",
+      avatar: {
+        baseId: AVATAR_BASE_ASSET.id,
+        items: {
+          hair: CROWD_HAIR_IDS[i % CROWD_HAIR_IDS.length],
+          top: CROWD_TOP_IDS[(i * 2) % CROWD_TOP_IDS.length],
+          bottom: CROWD_BOTTOM_IDS[i % CROWD_BOTTOM_IDS.length],
+          accessory: CROWD_ACCESSORY_IDS[i % CROWD_ACCESSORY_IDS.length],
+        },
+        colors: {
+          hair: CROWD_HAIR_COLORS[i % CROWD_HAIR_COLORS.length],
+          top: CROWD_TOP_COLORS[i % CROWD_TOP_COLORS.length],
+          bottom: "#1E3A5F",
+          accessory: "#27272A",
+        },
+      },
+      position: getWorkshopMemberPosition(
+        baseMembers.length + i,
+        undefined,
+        targetCount
+      ),
+    });
+  }
+
+  return result;
+}

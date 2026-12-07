@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Coins } from "lucide-react";
+import { Check, Coins, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AvatarLayer } from "@/src/features/avatar/components/avatar-preview";
@@ -18,6 +18,7 @@ interface ShopItemCardProps {
   item: ShopCosmeticItem;
   isOwned: boolean;
   canAfford: boolean;
+  onPreviewItem: (item: ShopCosmeticItem) => void;
   onRequestPurchase: (item: ShopCosmeticItem) => void;
 }
 
@@ -25,6 +26,7 @@ export function ShopItemCard({
   item,
   isOwned,
   canAfford,
+  onPreviewItem,
   onRequestPurchase,
 }: ShopItemCardProps) {
   return (
@@ -63,7 +65,7 @@ export function ShopItemCard({
         </div>
 
         <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
               <Coins className="size-4 text-primary" aria-hidden="true" />
               <span>{item.price} coin</span>
@@ -75,25 +77,38 @@ export function ShopItemCard({
             )}
           </div>
 
-          {isOwned ? (
+          <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
               variant="outline"
-              disabled
-              className="h-9 w-full text-xs font-medium"
+              onClick={() => onPreviewItem(item)}
+              aria-label={`${item.name} eşyasını üzerinde dene`}
+              className="h-9 w-full gap-1.5 px-2 text-[11px] font-medium min-[375px]:text-xs"
             >
-              Envanterinde
+              <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Üzerimde Dene</span>
             </Button>
-          ) : (
-            <Button
-              type="button"
-              variant={canAfford ? "default" : "outline"}
-              onClick={() => onRequestPurchase(item)}
-              className="h-9 w-full text-xs font-medium"
-            >
-              Satın Al
-            </Button>
-          )}
+
+            {isOwned ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled
+                className="h-9 w-full px-2 text-[11px] font-medium min-[375px]:text-xs"
+              >
+                Envanterinde
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant={canAfford ? "default" : "outline"}
+                onClick={() => onRequestPurchase(item)}
+                className="h-9 w-full px-2 text-[11px] font-medium min-[375px]:text-xs"
+              >
+                Satın Al
+              </Button>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

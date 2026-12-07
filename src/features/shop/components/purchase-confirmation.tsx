@@ -4,13 +4,17 @@ import { useEffect } from "react";
 import { AlertCircle, Coins, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { AvatarLayer } from "@/src/features/avatar/components/avatar-preview";
+import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import type { AvatarConfiguration } from "@/src/features/avatar/types/avatar";
 import type { ShopCosmeticItem } from "@/src/features/shop/types/shop";
+import { composeTryOnAvatar } from "@/src/features/shop/utils/avatar-try-on";
 
 interface PurchaseConfirmationProps {
   item: ShopCosmeticItem | null;
+  savedAvatar: AvatarConfiguration;
   coinBalance: number;
   isAlreadyOwned: boolean;
+  isSubmitting?: boolean;
   errorMessage: string | null;
   onConfirm: () => void;
   onCancel: () => void;
@@ -18,8 +22,10 @@ interface PurchaseConfirmationProps {
 
 export function PurchaseConfirmation({
   item,
+  savedAvatar,
   coinBalance,
   isAlreadyOwned,
+  isSubmitting = false,
   errorMessage,
   onConfirm,
   onCancel,
@@ -41,9 +47,10 @@ export function PurchaseConfirmation({
     return null;
   }
 
+  const composedAvatar = composeTryOnAvatar(savedAvatar, item);
   const remainingBalance = coinBalance - item.price;
   const isInsufficient = remainingBalance < 0;
-  const canConfirm = !isAlreadyOwned && !isInsufficient;
+  const canConfirm = !isAlreadyOwned && !isInsufficient && !isSubmitting;
 
   return (
     <div
@@ -78,20 +85,19 @@ export function PurchaseConfirmation({
           </Button>
         </div>
 
+        {/* Composed avatar try-on preview inside purchase confirmation */}
         <div className="mt-4 flex items-center gap-4 rounded-xl border border-border bg-background p-3.5">
-          <div className="relative size-14 shrink-0">
-            {item.assetPath && (
-              <AvatarLayer
-                assetPath={item.assetPath}
-                tintColor={item.colorable ? item.previewColor : undefined}
-              />
-            )}
+          <div className="size-20 shrink-0">
+            <AvatarPreview config={composedAvatar} />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <p className="truncate text-sm font-semibold text-foreground">
               {item.name}
             </p>
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+            <p className="text-[11px] text-muted-foreground">
+              Avatarındaki önizleme
+            </p>
+            <p className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
               <Coins className="size-3.5" aria-hidden="true" />
               <span>{item.price} coin</span>
             </p>
