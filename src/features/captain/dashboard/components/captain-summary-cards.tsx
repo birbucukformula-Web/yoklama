@@ -8,11 +8,13 @@ import type { WorkshopStatus } from "@/src/features/workshop/types/workshop";
 interface CaptainSummaryCardsProps {
   summary: CaptainDashboardSummary;
   workshopStatus: WorkshopStatus;
+  canViewDetailedAttendance?: boolean;
 }
 
 export function CaptainSummaryCards({
   summary,
   workshopStatus,
+  canViewDetailedAttendance = false,
 }: CaptainSummaryCardsProps) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -43,7 +45,7 @@ export function CaptainSummaryCards({
       </Link>
 
       <Link
-        href="/captain/attendance"
+        href={canViewDetailedAttendance ? "/captain/attendance" : "/captain/reports"}
         className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Card className="h-full border border-border bg-card py-0 transition-colors hover:border-primary/40 ring-0">

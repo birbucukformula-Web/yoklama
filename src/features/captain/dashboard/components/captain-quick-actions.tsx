@@ -1,13 +1,30 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { captainNavigation } from "@/src/config/navigation";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
+import {
+  canAccessCaptainRoute,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
-const QUICK_ACTION_ITEMS = captainNavigation.filter(
+const ALL_QUICK_ACTION_ITEMS = captainNavigation.filter(
   (item) => item.href !== "/captain"
 );
 
 export function CaptainQuickActions() {
+  const { activeAccount } = useMemberAvatar();
+  const viewer = resolveEffectiveCaptainViewer(activeAccount);
+
+  const visibleItems = IS_DEMO_MODE
+    ? ALL_QUICK_ACTION_ITEMS.filter((item) =>
+        canAccessCaptainRoute(viewer, item.href)
+      )
+    : ALL_QUICK_ACTION_ITEMS;
+
   return (
     <Card className="border border-border bg-card ring-0">
       <CardHeader className="pb-2">
@@ -17,7 +34,7 @@ export function CaptainQuickActions() {
       </CardHeader>
 
       <CardContent className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {QUICK_ACTION_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const Icon = item.icon;
 
           return (

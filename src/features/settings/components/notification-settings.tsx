@@ -1,29 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { Bell } from "lucide-react";
 import { cn } from "cn";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  INITIAL_NOTIFICATION_PREFERENCES,
-  MOCK_NOTIFICATION_PREFERENCES,
-} from "@/src/features/settings/data/mock-settings";
-import type {
-  NotificationPreferenceId,
-  NotificationPreferencesState,
-} from "@/src/features/settings/types/settings";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
+import { MOCK_NOTIFICATION_PREFERENCES } from "@/src/features/settings/data/mock-settings";
 
 export function NotificationSettings() {
-  const [preferences, setPreferences] = useState<NotificationPreferencesState>(
-    INITIAL_NOTIFICATION_PREFERENCES
-  );
-
-  function togglePreference(id: NotificationPreferenceId) {
-    setPreferences((previous) => ({
-      ...previous,
-      [id]: !previous[id],
-    }));
-  }
+  const { notificationPreferences, toggleNotificationPreference } =
+    useMemberAvatar();
 
   return (
     <Card className="border border-border bg-card ring-0">
@@ -37,7 +22,7 @@ export function NotificationSettings() {
       <CardContent className="space-y-4">
         <div className="divide-y divide-border">
           {MOCK_NOTIFICATION_PREFERENCES.map((item) => {
-            const enabled = preferences[item.id];
+            const enabled = notificationPreferences[item.id];
             const labelId = `notification-label-${item.id}`;
             const descId = `notification-desc-${item.id}`;
 
@@ -64,7 +49,7 @@ export function NotificationSettings() {
                   aria-checked={enabled}
                   aria-labelledby={labelId}
                   aria-describedby={descId}
-                  onClick={() => togglePreference(item.id)}
+                  onClick={() => toggleNotificationPreference(item.id)}
                   className={cn(
                     "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     enabled

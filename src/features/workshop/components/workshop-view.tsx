@@ -1,20 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { WorkshopInfoPanel } from "@/src/features/workshop/components/workshop-info-panel";
 import { WorkshopScene } from "@/src/features/workshop/components/workshop-scene";
 import {
-  MOCK_ACTIVE_WORKSHOP_MEMBERS,
-  MOCK_CURRENT_MEMBER,
   MOCK_WORKSHOP_SESSIONS,
+  buildSyntheticWorkshopCrowd,
 } from "@/src/features/workshop/data/mock-workshop";
 import type { WorkshopStatus } from "@/src/features/workshop/types/workshop";
 
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
-
 type WorkshopPreviewMode = WorkshopStatus | "empty";
+type WorkshopCrowdPreview = "live" | 25 | 50 | 100;
 
 const PREVIEW_OPTIONS: { value: WorkshopPreviewMode; label: string }[] = [
   { value: "active", label: "Aktif" },
@@ -23,22 +22,81 @@ const PREVIEW_OPTIONS: { value: WorkshopPreviewMode; label: string }[] = [
   { value: "empty", label: "Boş Atölye" },
 ];
 
+const CROWD_PREVIEW_OPTIONS: { value: WorkshopCrowdPreview; label: string }[] = [
+  { value: "live", label: "Canlı" },
+  { value: 25, label: "25 Üye" },
+  { value: 50, label: "50 Üye" },
+  { value: 100, label: "100 Üye" },
+];
+
 export function WorkshopView() {
-  const { savedAvatar } = useMemberAvatar();
+  const { activeAccount, activeWorkshopMembers, isCurrentUserCheckedIn } =
+    useMemberAvatar();
   const [previewMode, setPreviewMode] =
     useState<WorkshopPreviewMode>("active");
+  const [crowdPreview, setCrowdPreview] =
+    useState<WorkshopCrowdPreview>("live");
+  const [isLocatingSelf, setIsLocatingSelf] = useState(false);
+  const [locateFeedback, setLocateFeedback] = useState<string | null>(null);
+  const sceneWrapperRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   const status: WorkshopStatus =
     previewMode === "empty" ? "active" : previewMode;
   const session = MOCK_WORKSHOP_SESSIONS[status];
-  const visibleMembers =
-    previewMode === "active"
-      ? MOCK_ACTIVE_WORKSHOP_MEMBERS.map((member) =>
-          member.id === MOCK_CURRENT_MEMBER.id
-            ? { ...member, avatar: savedAvatar }
-            : member
-        )
-      : [];
+
+  const visibleMembers = useMemo(() => {
+    if (previewMode !== "active") {
+      return [];
+    }
+    if (!IS_DEMO_MODE || crowdPreview === "live") {
+      return activeWorkshopMembers;
+    }
+    return buildSyntheticWorkshopCrowd(activeWorkshopMembers, crowdPreview);
+  }, [activeWorkshopMembers, crowdPreview, previewMode]);
+
+  const isCurrentUserActiveInScene =
+    previewMode === "active" &&
+    isCurrentUserCheckedIn &&
+    visibleMembers.some((member) => member.id === activeAccount.id);
+
+  function handleLocateMyAvatar() {
+    if (!isCurrentUserActiveInScene) {
+      return;
+    }
+
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+
+    setIsLocatingSelf(true);
+    setLocateFeedback("Avatarın atölye sahnesinde işaretlendi.");
+
+    const selfNode = sceneWrapperRef.current?.querySelector(
+      `[data-workshop-member-id="${activeAccount.id}"]`
+    );
+    if (selfNode instanceof HTMLElement) {
+      selfNode.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      sceneWrapperRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+
+    highlightTimerRef.current = window.setTimeout(() => {
+      setIsLocatingSelf(false);
+      highlightTimerRef.current = null;
+    }, 3000);
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -52,31 +110,74 @@ export function WorkshopView() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
-        <WorkshopScene members={visibleMembers} status={status} />
-        <WorkshopInfoPanel session={session} members={visibleMembers} />
+        <div ref={sceneWrapperRef}>
+          <WorkshopScene
+            members={visibleMembers}
+            status={status}
+            currentUserId={activeAccount.id}
+            isCurrentUserHighlighted={isLocatingSelf}
+          />
+        </div>
+
+        <WorkshopInfoPanel
+          session={session}
+          members={visibleMembers}
+          currentUserId={activeAccount.id}
+          isCurrentUserActiveInScene={isCurrentUserActiveInScene}
+          onLocateMyAvatar={handleLocateMyAvatar}
+          locateFeedback={locateFeedback}
+        />
       </div>
 
-      {IS_DEVELOPMENT && (
+      {IS_DEMO_MODE && (
         <div
-          aria-label="Geliştirme atölye durum önizlemesi"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-xs"
+          aria-label="Demo atölye durum önizlemesi"
+          className="flex flex-col gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
         >
-          <span className="font-medium text-muted-foreground">
-            Geliştirme Önizleme — Atölye Görünümü:
-          </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-muted-foreground">
+              Demo Önizleme — Atölye Durumu:
+            </span>
             {PREVIEW_OPTIONS.map((option) => (
               <Button
                 key={option.value}
                 type="button"
                 size="sm"
                 variant={previewMode === option.value ? "secondary" : "outline"}
-                onClick={() => setPreviewMode(option.value)}
+                onClick={() => {
+                  setPreviewMode(option.value);
+                  setLocateFeedback(null);
+                  setIsLocatingSelf(false);
+                }}
               >
                 {option.label}
               </Button>
             ))}
           </div>
+
+          {previewMode === "active" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-muted-foreground">
+                Kalabalık Önizleme:
+              </span>
+              {CROWD_PREVIEW_OPTIONS.map((option) => (
+                <Button
+                  key={String(option.value)}
+                  type="button"
+                  size="sm"
+                  variant={
+                    crowdPreview === option.value ? "secondary" : "outline"
+                  }
+                  onClick={() => {
+                    setCrowdPreview(option.value);
+                    setLocateFeedback(null);
+                  }}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

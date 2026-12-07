@@ -14,17 +14,29 @@ import type {
 } from "@/src/features/workshop/types/workshop";
 
 interface WorkshopSceneProps {
-  members: ActiveWorkshopMember[];
+  members: readonly ActiveWorkshopMember[];
   status: WorkshopStatus;
+  currentUserId?: string;
+  isCurrentUserHighlighted?: boolean;
 }
 
-export function WorkshopScene({ members, status }: WorkshopSceneProps) {
+export function WorkshopScene({
+  members,
+  status,
+  currentUserId,
+  isCurrentUserHighlighted = false,
+}: WorkshopSceneProps) {
   const isEmpty = members.length === 0;
-  const useCompactAvatars = members.length > 20;
+  const density =
+    members.length > 40
+      ? "dense"
+      : members.length > 16
+        ? "compact"
+        : "normal";
 
   return (
     <Card className="overflow-hidden border border-border bg-card py-0 ring-0">
-      <div className="relative aspect-[16/10] min-h-[260px] w-full overflow-hidden bg-background sm:min-h-[340px]">
+      <div className="relative isolate aspect-[16/10] min-h-[260px] w-full overflow-hidden bg-background sm:min-h-[340px]">
         {/* Independent visual layer 1: Pixel-art workshop background */}
         <Image
           src={WORKSHOP_BACKGROUND_ASSET.path}
@@ -41,14 +53,25 @@ export function WorkshopScene({ members, status }: WorkshopSceneProps) {
             aria-label={`Atölyedeki aktif üyeler (${members.length})`}
             className="absolute inset-0"
           >
-            {members.map((member, index) => (
-              <WorkshopMember
-                key={member.id}
-                member={member}
-                position={getWorkshopMemberPosition(index, member.position)}
-                compact={useCompactAvatars}
-              />
-            ))}
+            {members.map((member, index) => {
+              const isCurrentUser =
+                Boolean(currentUserId) && member.id === currentUserId;
+
+              return (
+                <WorkshopMember
+                  key={member.id}
+                  member={member}
+                  position={getWorkshopMemberPosition(
+                    index,
+                    member.position,
+                    members.length
+                  )}
+                  density={density}
+                  isCurrentUser={isCurrentUser}
+                  isHighlighted={isCurrentUser && isCurrentUserHighlighted}
+                />
+              );
+            })}
           </div>
         )}
 

@@ -5,6 +5,8 @@ import { Calendar, QrCode } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { QrManagementActions } from "@/src/features/captain/qr/components/qr-management-actions";
 import { QrPreviewCard } from "@/src/features/captain/qr/components/qr-preview-card";
 import { QrValidityCard } from "@/src/features/captain/qr/components/qr-validity-card";
@@ -16,8 +18,10 @@ import type {
   WeeklyQrSessionItem,
   WeeklyQrStatus,
 } from "@/src/features/captain/qr/types/qr";
-
-const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
+import {
+  getCaptainCapabilities,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
 const DEV_STATE_OPTIONS: { value: WeeklyQrStatus; label: string }[] = [
   { value: "active", label: "Aktif" },
@@ -26,6 +30,10 @@ const DEV_STATE_OPTIONS: { value: WeeklyQrStatus; label: string }[] = [
 ];
 
 export function QrManagementView() {
+  const { activeAccount } = useMemberAvatar();
+  const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const { canManageGlobalQr } = getCaptainCapabilities(viewer);
+
   const [qrState, setQrState] = useState<WeeklyQrStatus>("active");
   const [previewRevision, setPreviewRevision] = useState(1);
   const [sessions, setSessions] = useState<WeeklyQrSessionItem[]>(
@@ -36,6 +44,7 @@ export function QrManagementView() {
   const currentQr = MOCK_WEEKLY_QR_BY_STATE[qrState];
 
   function handleRenewPreview() {
+    if (!canManageGlobalQr) return;
     setPreviewRevision((previous) => previous + 1);
     setActionNotice(
       "Önizleme modu: gerçek QR token'ı üretilmedi ve mevcut yoklama oturumları etkilenmedi. Gerçek QR yenileme, token geçersiz kılma ve denetim kaydı Phase 06 aşamasında eklenecektir."
@@ -92,6 +101,7 @@ export function QrManagementView() {
         <div className="space-y-6">
           <QrValidityCard qr={currentQr} />
           <QrManagementActions
+            canRenewGlobalQr={canManageGlobalQr}
             actionNotice={actionNotice}
             onRenewPreview={handleRenewPreview}
             onDownloadPlaceholder={handleDownloadPlaceholder}
@@ -137,11 +147,12 @@ export function QrManagementView() {
                 <button
                   type="button"
                   role="switch"
+                  disabled={!canManageGlobalQr}
                   aria-checked={session.qrEnabled}
                   aria-labelledby={labelId}
                   onClick={() => handleToggleSessionQr(session.id)}
                   className={cn(
-                    "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
                     session.qrEnabled
                       ? "border-primary bg-primary"
                       : "border-border bg-muted"
@@ -161,13 +172,13 @@ export function QrManagementView() {
         </CardContent>
       </Card>
 
-      {IS_DEVELOPMENT && (
+      {IS_DEMO_MODE && (
         <div
-          aria-label="Geliştirme QR durum önizlemesi"
+          aria-label="Demo QR durum önizlemesi"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 text-xs"
         >
           <span className="font-medium text-muted-foreground">
-            Geliştirme Önizleme — Haftalık QR Durumu:
+            Demo Önizleme — Haftalık QR Durumu:
           </span>
           <div className="flex flex-wrap gap-2">
             {DEV_STATE_OPTIONS.map((option) => (

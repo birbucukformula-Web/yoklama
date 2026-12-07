@@ -5,13 +5,16 @@ import { ArrowRight, ClipboardCheck } from "lucide-react";
 import { cn } from "cn";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
-import { formatSessionDuration } from "@/src/features/captain/dashboard/data/mock-captain-dashboard";
 import type { CaptainAttendanceRecord } from "@/src/features/captain/dashboard/types/captain-dashboard";
 
 interface RecentAttendanceProps {
   records: CaptainAttendanceRecord[];
 }
 
+/**
+ * Team-captain overview table of recent check-in/check-out status.
+ * Intentionally excludes individual attendance durations in standard captain dashboards.
+ */
 export function RecentAttendance({ records }: RecentAttendanceProps) {
   return (
     <Card className="border border-border bg-card ring-0">
@@ -24,13 +27,13 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
           href="/captain/attendance"
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-opacity hover:opacity-80"
         >
-          <span>Tümünü Gör</span>
+          <span>Detaylı Kayıtlar</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </CardHeader>
 
       <CardContent className="pt-2">
-        {/* Desktop & tablet readable table */}
+        {/* Desktop & tablet readable table (no individual duration column) */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
@@ -39,7 +42,6 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                 <th className="px-3 py-2.5 font-medium">Tarih</th>
                 <th className="px-3 py-2.5 font-medium">Giriş</th>
                 <th className="px-3 py-2.5 font-medium">Çıkış</th>
-                <th className="px-3 py-2.5 font-medium">Süre</th>
                 <th className="py-2.5 pl-3 text-right font-medium">Durum</th>
               </tr>
             </thead>
@@ -66,9 +68,6 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                     <td className="px-3 py-2.5 text-muted-foreground tabular-nums">
                       {record.checkOutTime ?? "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">
-                      {formatSessionDuration(record.durationMinutes)}
-                    </td>
                     <td className="py-2.5 pl-3 text-right">
                       <span
                         className={cn(
@@ -88,13 +87,16 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
           </table>
         </div>
 
-        {/* Mobile stacked list — prevents horizontal overflow at 375px */}
+        {/* Mobile stacked list — prevents horizontal overflow at 320px/375px */}
         <div className="divide-y divide-border md:hidden">
           {records.map((record) => {
             const isActive = record.status === "active";
 
             return (
-              <div key={record.id} className="space-y-2 py-3 first:pt-1 last:pb-1">
+              <div
+                key={record.id}
+                className="space-y-2 py-3 first:pt-1 last:pb-1"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <div className="size-7 shrink-0">
@@ -121,7 +123,7 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-[11px]">
                   <div>
                     <p className="text-muted-foreground">Giriş</p>
                     <p className="font-medium text-foreground tabular-nums">
@@ -132,12 +134,6 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                     <p className="text-muted-foreground">Çıkış</p>
                     <p className="font-medium text-foreground tabular-nums">
                       {record.checkOutTime ?? "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Süre</p>
-                    <p className="font-medium text-foreground">
-                      {formatSessionDuration(record.durationMinutes)}
                     </p>
                   </div>
                 </div>

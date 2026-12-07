@@ -1,6 +1,7 @@
 import { AVATAR_BASE_ASSET } from "@/src/features/avatar/data/starter-items";
 import type { AvatarConfiguration } from "@/src/features/avatar/types/avatar";
 import type { CaptainMemberRecord } from "@/src/features/captain/members/types/member";
+import { getMemberAssignment } from "@/src/features/organization/data/mock-organization";
 import { MOCK_ACTIVE_WORKSHOP_MEMBERS } from "@/src/features/workshop/data/mock-workshop";
 
 function createSyntheticAvatar(
@@ -36,24 +37,33 @@ const ACTIVE_MEMBER_EMAILS: Record<string, string> = {
   "member-can": "can.o@example.com",
 };
 
-const CAPTAIN_MEMBER_IDS = new Set(["member-mert", "member-zeynep"]);
-
 const WORKSHOP_LINKED_MEMBERS: CaptainMemberRecord[] =
-  MOCK_ACTIVE_WORKSHOP_MEMBERS.map((member) => ({
-    id: member.id,
-    fullName: member.displayName,
-    email: ACTIVE_MEMBER_EMAILS[member.id] ?? `${member.id}@example.com`,
-    role: CAPTAIN_MEMBER_IDS.has(member.id) ? "captain" : "member",
-    accountStatus: "active",
-    avatar: member.avatar,
-  }));
+  MOCK_ACTIVE_WORKSHOP_MEMBERS.map((member) => {
+    const assignment = getMemberAssignment(member.id);
+    return {
+      id: member.id,
+      fullName: member.displayName,
+      email: ACTIVE_MEMBER_EMAILS[member.id] ?? `${member.id}@example.com`,
+      departmentId: assignment.departmentId,
+      unitIds: assignment.unitIds,
+      role: assignment.role,
+      managedUnitId: assignment.managedUnitId,
+      managedDepartmentId: assignment.managedDepartmentId,
+      accountStatus: "active",
+      avatar: member.avatar,
+    };
+  });
 
-const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
+type RawSyntheticMember = Omit<
+  CaptainMemberRecord,
+  "departmentId" | "unitIds" | "role" | "managedUnitId" | "managedDepartmentId"
+>;
+
+const RAW_ADDITIONAL_SYNTHETIC_MEMBERS: RawSyntheticMember[] = [
   {
     id: "member-deniz",
     fullName: "Deniz S.",
     email: "deniz.s@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-bob",
@@ -69,7 +79,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-burak",
     fullName: "Burak K.",
     email: "burak.k@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -85,7 +94,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-elif",
     fullName: "Elif N.",
     email: "elif.n@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-medium",
@@ -101,7 +109,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-emre",
     fullName: "Emre C.",
     email: "emre.c@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -117,7 +124,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-ayse",
     fullName: "Ayşe M.",
     email: "ayse.m@example.com",
-    role: "captain",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-curly",
@@ -133,7 +139,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-yusuf",
     fullName: "Yusuf E.",
     email: "yusuf.e@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -149,7 +154,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-defne",
     fullName: "Defne R.",
     email: "defne.r@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-bob",
@@ -165,7 +169,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-kaan",
     fullName: "Kaan U.",
     email: "kaan.u@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-curly",
@@ -182,7 +185,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-melis",
     fullName: "Melis V.",
     email: "melis.v@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-medium",
@@ -198,7 +200,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-onur",
     fullName: "Onur G.",
     email: "onur.g@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -214,7 +215,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-sude",
     fullName: "Sude H.",
     email: "sude.h@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-bob",
@@ -230,7 +230,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-baris",
     fullName: "Barış P.",
     email: "baris.p@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -246,7 +245,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-irem",
     fullName: "İrem L.",
     email: "irem.l@example.com",
-    role: "member",
     accountStatus: "active",
     avatar: createSyntheticAvatar(
       "hair-curly",
@@ -262,7 +260,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-tarik",
     fullName: "Tarık F.",
     email: "tarik.f@example.com",
-    role: "member",
     accountStatus: "inactive",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -278,7 +275,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-naz",
     fullName: "Naz B.",
     email: "naz.b@example.com",
-    role: "member",
     accountStatus: "inactive",
     avatar: createSyntheticAvatar(
       "hair-medium",
@@ -294,7 +290,6 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     id: "member-tolga",
     fullName: "Tolga Ç.",
     email: "tolga.c@example.com",
-    role: "member",
     accountStatus: "inactive",
     avatar: createSyntheticAvatar(
       "hair-short",
@@ -307,6 +302,19 @@ const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] = [
     ),
   },
 ];
+
+const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] =
+  RAW_ADDITIONAL_SYNTHETIC_MEMBERS.map((member) => {
+    const assignment = getMemberAssignment(member.id);
+    return {
+      ...member,
+      departmentId: assignment.departmentId,
+      unitIds: assignment.unitIds,
+      role: assignment.role,
+      managedUnitId: assignment.managedUnitId,
+      managedDepartmentId: assignment.managedDepartmentId,
+    };
+  });
 
 /**
  * 24 synthetic registered team members matching Captain Dashboard totalMembers (24).

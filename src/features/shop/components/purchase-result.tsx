@@ -2,20 +2,28 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { Check, Coins } from "lucide-react";
+import { Backpack, Check, Coins, Sparkles } from "lucide-react";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import type { AvatarConfiguration } from "@/src/features/avatar/types/avatar";
 import type { ShopCosmeticItem } from "@/src/features/shop/types/shop";
 
 interface PurchaseResultProps {
   item: ShopCosmeticItem | null;
+  savedAvatar: AvatarConfiguration;
   remainingBalance: number;
+  isEquippedNow: boolean;
+  onEquipNow: () => void;
   onClose: () => void;
 }
 
 export function PurchaseResult({
   item,
+  savedAvatar,
   remainingBalance,
+  isEquippedNow,
+  onEquipNow,
   onClose,
 }: PurchaseResultProps) {
   useEffect(() => {
@@ -50,22 +58,29 @@ export function PurchaseResult({
       />
 
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-xl border border-border bg-card p-6 text-center shadow-lg">
-        <div className="flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white">
-          <Check className="size-7 stroke-[2.5]" aria-hidden="true" />
+        <div className="flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white">
+          <Check className="size-6 stroke-[2.5]" aria-hidden="true" />
         </div>
 
         <h2
           id="purchase-success-title"
-          className="mt-4 text-lg font-semibold tracking-tight text-foreground"
+          className="mt-3 text-lg font-semibold tracking-tight text-foreground"
         >
           Satın Alma Başarılı
         </h2>
 
         <p className="mt-1 text-sm text-muted-foreground">
-          {item.name} envanterine eklendi.
+          {isEquippedNow
+            ? `${item.name} avatarına kuşanıldı.`
+            : `${item.name} envanterine eklendi.`}
         </p>
 
-        <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
+        {/* Live saved avatar preview — updates immediately only after explicit "Hemen Kuşan" */}
+        <div className="mt-3.5 size-28">
+          <AvatarPreview config={savedAvatar} />
+        </div>
+
+        <div className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground">
           <Coins className="size-3.5 text-primary" aria-hidden="true" />
           <span>Kalan Bakiye: {remainingBalance} coin</span>
         </div>
@@ -73,32 +88,43 @@ export function PurchaseResult({
         <div className="mt-5 flex w-full flex-col gap-2">
           <Button
             type="button"
-            onClick={onClose}
-            className="h-10 w-full text-sm font-medium"
+            disabled={isEquippedNow}
+            onClick={onEquipNow}
+            className="h-10 w-full gap-1.5 text-sm font-medium"
           >
-            Tamam
+            {isEquippedNow ? (
+              <>
+                <Check className="size-4" aria-hidden="true" />
+                <span>Kuşanıldı</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="size-4" aria-hidden="true" />
+                <span>Hemen Kuşan</span>
+              </>
+            )}
           </Button>
+
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/inventory"
               onClick={onClose}
               className={cn(
                 buttonVariants({ variant: "outline" }),
-                "h-9 w-full text-xs font-medium"
+                "h-9 w-full gap-1.5 text-xs font-medium"
               )}
             >
-              Envanterim
+              <Backpack className="size-3.5" aria-hidden="true" />
+              <span>Envantere Git</span>
             </Link>
-            <Link
-              href="/avatar"
+            <Button
+              type="button"
+              variant="outline"
               onClick={onClose}
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                "h-9 w-full text-xs font-medium"
-              )}
+              className="h-9 w-full text-xs font-medium"
             >
-              Avatarı Düzenle
-            </Link>
+              Alışverişe Devam Et
+            </Button>
           </div>
         </div>
       </div>

@@ -3,20 +3,52 @@ import { Clock, QrCode } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { PersonalAttendanceSummary } from "@/src/features/avatar/providers/member-avatar-provider";
+import { ATTENDANCE_NON_EVALUATIVE_NOTE } from "@/src/features/organization/utils/access-scope";
 import { WorkshopStatusBadge } from "@/src/features/workshop/components/workshop-status";
 import type { WorkshopSessionInfo } from "@/src/features/workshop/types/workshop";
 
 interface AttendanceCardProps {
   session: WorkshopSessionInfo;
+  isCheckedIn?: boolean;
+  personalSummary?: PersonalAttendanceSummary;
 }
 
-export function AttendanceCard({ session }: AttendanceCardProps) {
+export function AttendanceCard({
+  session,
+  isCheckedIn = false,
+  personalSummary,
+}: AttendanceCardProps) {
   return (
     <Card className="h-full border border-border bg-card ring-0">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base font-semibold text-foreground">
-          Atölye Yoklaması
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base font-semibold text-foreground">
+            Atölye Yoklaması
+          </CardTitle>
+
+          {session.status === "active" && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                isCheckedIn
+                  ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300"
+                  : "border-border bg-muted text-muted-foreground"
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full",
+                  isCheckedIn
+                    ? "bg-emerald-600 dark:bg-emerald-400"
+                    : "bg-muted-foreground"
+                )}
+              />
+              <span>{isCheckedIn ? "Atölyedesin" : "Giriş Yapılmadı"}</span>
+            </span>
+          )}
+        </div>
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -32,6 +64,27 @@ export function AttendanceCard({ session }: AttendanceCardProps) {
           </div>
 
           <p className="text-sm text-muted-foreground">{session.summary}</p>
+
+          {personalSummary && (
+            <div className="space-y-0.5">
+              <p className="text-xs text-muted-foreground">
+                Kişisel özetin:{" "}
+                <span className="font-medium text-foreground">
+                  {personalSummary.attendanceDayCount} katılım günü
+                </span>
+                {personalSummary.unresolvedSessions > 0 && (
+                  <span>
+                    {" "}
+                    · {personalSummary.unresolvedSessions} inceleme bekleyen
+                    kayıt
+                  </span>
+                )}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {ATTENDANCE_NON_EVALUATIVE_NOTE}
+              </p>
+            </div>
+          )}
 
           <div className="pt-1">
             <Link

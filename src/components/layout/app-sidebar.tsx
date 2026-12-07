@@ -4,38 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, X } from "lucide-react";
 import { cn } from "cn";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import {
   captainNavigation,
+  captainPanelNavItem,
   isNavItemActive,
   memberNavigation,
   memberReturnNavItem,
 } from "@/src/config/navigation";
-import { MOCK_CURRENT_MEMBER } from "@/src/features/workshop/data/mock-workshop";
+import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
+import { isCaptainRole } from "@/src/features/organization/data/mock-organization";
+import { canAccessCaptainRoute } from "@/src/features/organization/utils/access-scope";
 
 export type AppShellVariant = "member" | "captain";
-
-interface MockProfile {
-  name: string;
-  initials: string;
-  roleLabel: string;
-}
-
-// Shared mock user profile data until authentication is implemented.
-const MOCK_PROFILES: Record<AppShellVariant, MockProfile> = {
-  member: {
-    name: MOCK_CURRENT_MEMBER.displayName,
-    initials: MOCK_CURRENT_MEMBER.initials,
-    roleLabel: MOCK_CURRENT_MEMBER.roleLabel,
-  },
-  captain: {
-    name: MOCK_CURRENT_MEMBER.displayName,
-    initials: MOCK_CURRENT_MEMBER.initials,
-    roleLabel: "Kaptan",
-  },
-};
 
 interface AppSidebarProps {
   variant: AppShellVariant;
@@ -53,11 +37,20 @@ export function AppSidebar({
   className,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const { activeAccount, savedAvatar } = useMemberAvatar();
   const navItems =
-    variant === "captain" ? captainNavigation : memberNavigation;
-  const profile = MOCK_PROFILES[variant];
+    variant === "captain"
+      ? IS_DEMO_MODE
+        ? captainNavigation.filter((item) =>
+            canAccessCaptainRoute(activeAccount, item.href)
+          )
+        : captainNavigation
+      : memberNavigation;
   const homeHref = variant === "captain" ? "/captain" : "/dashboard";
   const ReturnIcon = memberReturnNavItem.icon;
+  const CaptainIcon = captainPanelNavItem.icon;
+  const showCaptainEntry =
+    variant === "member" && isCaptainRole(activeAccount.role);
 
   return (
     <aside
@@ -129,6 +122,26 @@ export function AppSidebar({
           );
         })}
 
+        {showCaptainEntry && (
+          <div className="pt-3">
+            <Separator className="mb-3" />
+            <Link
+              href={captainPanelNavItem.href}
+              onClick={onNavigate}
+              title={collapsed ? captainPanelNavItem.title : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-accent hover:text-primary",
+                collapsed && "justify-center px-0"
+              )}
+            >
+              <CaptainIcon className="size-4 shrink-0" aria-hidden="true" />
+              {!collapsed && (
+                <span className="truncate">{captainPanelNavItem.title}</span>
+              )}
+            </Link>
+          </div>
+        )}
+
         {variant === "captain" && (
           <div className="pt-3">
             <Separator className="mb-3" />
@@ -152,43 +165,66 @@ export function AppSidebar({
 
       <div className="shrink-0 border-t border-sidebar-border p-3">
         <div
+          title={
+            collapsed
+              ? `${activeAccount.fullName} (${activeAccount.roleLabel})`
+              : undefined
+          }
           className={cn(
             "flex items-center gap-3 rounded-lg px-2 py-2",
             collapsed && "justify-center px-0"
           )}
         >
-          <Avatar>
-            <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
-              {profile.initials}
-            </AvatarFallback>
-          </Avatar>
+          <div className="size-9 shrink-0 overflow-hidden rounded-full border border-border bg-accent/60 p-0.5">
+            <AvatarPreview config={savedAvatar} frameless />
+          </div>
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-sidebar-foreground">
-                {profile.name}
+                {activeAccount.fullName}
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {profile.roleLabel}
+                {activeAccount.roleLabel}
               </p>
             </div>
           )}
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size={collapsed ? "icon" : "default"}
-          disabled
-          title="Çıkış işlemi kimlik doğrulama aşamasında aktif edilecektir"
-          aria-label="Çıkış Yap (Henüz aktif değil)"
-          className={cn(
-            "mt-1 text-muted-foreground",
-            collapsed ? "mx-auto flex" : "w-full justify-start gap-2.5 px-3"
-          )}
-        >
-          <LogOut className="size-4 shrink-0" aria-hidden="true" />
-          {!collapsed && <span>Çıkış Yap</span>}
-        </Button>
+        {IS_DEMO_MODE ? (
+          <Link
+            href="/login"
+            onClick={onNavigate}
+            title="Demo hesap seçimine dön (/login)"
+            aria-label="Çıkış Yap — Demo hesap seçimine dön"
+            className={cn(
+              buttonVariants({
+                variant: "ghost",
+                size: collapsed ? "icon" : "default",
+              }),
+              "mt-1 text-muted-foreground hover:text-foreground",
+              collapsed ? "mx-auto flex" : "w-full justify-start gap-2.5 px-3"
+            )}
+          >
+            <LogOut className="size-4 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Çıkış Yap</span>}
+          </Link>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size={collapsed ? "icon" : "default"}
+            disabled
+            title="Çıkış işlemi kimlik doğrulama aşamasında aktif edilecektir"
+            aria-label="Çıkış Yap (Henüz aktif değil)"
+            className={cn(
+              "mt-1 text-muted-foreground",
+              collapsed ? "mx-auto flex" : "w-full justify-start gap-2.5 px-3"
+            )}
+          >
+            <LogOut className="size-4 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Çıkış Yap</span>}
+          </Button>
+        )}
       </div>
     </aside>
   );

@@ -82,7 +82,7 @@ export function AvatarPreview({
       role="img"
       aria-label={`Avatar önizlemesi (${descriptionParts.join(", ")})`}
       className={cn(
-        "relative aspect-square w-full overflow-hidden",
+        "relative isolate aspect-square w-full overflow-hidden",
         !frameless && "rounded-xl border border-border bg-background",
         className
       )}

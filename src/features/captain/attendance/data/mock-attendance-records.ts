@@ -86,6 +86,15 @@ const RECENT_HISTORICAL_RECORDS: AttendanceRecord[] = [
     status: "completed",
   },
   {
+    // Same-day second session for Lidya Su: preserved internally, must count as 1 day total on 2026-11-30.
+    id: "att-2026-11-30-member-lidya-morning",
+    memberId: "member-lidya",
+    sessionTitle: "Sabah Atölye Hazırlığı",
+    checkInAt: "2026-11-30T10:15:00+03:00",
+    checkOutAt: "2026-11-30T11:45:00+03:00",
+    status: "completed",
+  },
+  {
     id: "att-2026-11-30-member-arda",
     memberId: "member-arda",
     sessionTitle: "Atölye Hazırlığı",
@@ -171,6 +180,15 @@ const RECENT_HISTORICAL_RECORDS: AttendanceRecord[] = [
     sessionTitle: "Ekip Senkronizasyonu",
     checkInAt: "2026-11-29T14:25:00+03:00",
     checkOutAt: "2026-11-29T16:55:00+03:00",
+    status: "completed",
+  },
+  {
+    // Midnight-crossing session in Europe/Istanbul: provisionally attributed to check-in date (2026-11-28).
+    id: "att-2026-11-28-member-arda-midnight",
+    memberId: "member-arda",
+    sessionTitle: "Gece Prototipleme Çalışması",
+    checkInAt: "2026-11-28T23:20:00+03:00",
+    checkOutAt: "2026-11-29T01:10:00+03:00",
     status: "completed",
   },
   {

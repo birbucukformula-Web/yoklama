@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { AppShell } from "@/src/components/layout/app-shell";
+import { CaptainDemoGuard } from "@/src/components/layout/captain-demo-guard";
 
 export default function CaptainLayout({ children }: { children: ReactNode }) {
-  return <AppShell variant="captain">{children}</AppShell>;
+  return <CaptainDemoGuard>{children}</CaptainDemoGuard>;
 }

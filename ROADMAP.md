@@ -17,17 +17,17 @@
 - [x] 00.01 — Define GitHub organization
 - [x] 00.02 — Create repository
 - [ ] 00.03 — Configure team access and permissions
-- [ ] 00.04 — Create README.md
-- [ ] 00.05 — Create ROADMAP.md
+- [x] 00.04 — Create README.md
+- [x] 00.05 — Create ROADMAP.md
 - [ ] 00.06 — Set up GitHub Projects
-- [ ] 00.07 — Establish branch strategy
+- [x] 00.07 — Establish branch strategy
 - [ ] 00.08 — Create issues, labels and milestones
 - [ ] 00.09 — Define pull request and review rules
 - [ ] 00.10 — Phase completion review
 
 ## Phase 01 — Requirements & System Design
 
-- [ ] 01.01 — Define project scope
+- [x] 01.01 — Define project scope
 - [ ] 01.02 — Stakeholder analysis
 - [ ] 01.03 — Functional requirements
 - [ ] 01.04 — Non-functional requirements
@@ -42,33 +42,73 @@
 
 ## Phase 02 — UI/UX & Pixel Art
 
-- [ ] 02.01 — Collect design references
+- [x] 02.01 — Collect design references
 - [ ] 02.02 — Photograph the physical workshop
-- [ ] 02.03 — Define color palette and typography
-- [ ] 02.04 — User flows
+- [x] 02.03 — Define color palette and typography
+- [x] 02.04 — User flows
 - [ ] 02.05 — Low-fidelity wireframes
 - [ ] 02.06 — High-fidelity Figma designs
 - [ ] 02.07 — Pixel-art workshop environment
 - [ ] 02.08 — Base avatar designs
 - [ ] 02.09 — Hair, clothing and accessory layers
-- [ ] 02.10 — Mobile and desktop designs
-- [ ] 02.11 — Interactive prototype
+- [x] 02.10 — Mobile and desktop designs
+- [x] 02.11 — Interactive prototype
 - [ ] 02.12 — Design review
 
 ## Phase 03 — Project Initialization
 
-- [ ] 03.01 — Verify Node.js and npm
-- [ ] 03.02 — Initialize Next.js
-- [ ] 03.03 — Configure TypeScript
-- [ ] 03.04 — Configure Tailwind CSS
-- [ ] 03.05 — Install shadcn/ui
-- [ ] 03.06 — Establish folder structure
-- [ ] 03.07 — Configure ESLint and Prettier
-- [ ] 03.08 — Environment variables
-- [ ] 03.09 — Application routing
-- [ ] 03.10 — Sidebar, navbar and layouts
-- [ ] 03.11 — Dark/light theme
-- [ ] 03.12 — Local testing and pull request
+- [x] 03.01 — Verify Node.js and npm
+- [x] 03.02 — Initialize Next.js
+- [x] 03.03 — Configure TypeScript
+- [x] 03.04 — Configure Tailwind CSS
+- [x] 03.05 — Install shadcn/ui
+- [x] 03.06 — Establish folder structure
+- [ ] 03.07 — Configure ESLint and Prettier (ESLint configured and passing; Prettier not configured)
+- [ ] 03.08 — Environment variables (`NEXT_PUBLIC_DEMO_MODE` configured; `.env.example` and backend variables pending)
+- [x] 03.09 — Application routing
+- [x] 03.10 — Sidebar, navbar and layouts
+- [x] 03.11 — Dark/light theme
+- [ ] 03.12 — Local testing and pull request (local browser verification passed; pull request not yet opened/merged)
+
+### Phase 03 Frontend Prototype Modules (Mock / In-Memory UI Only)
+
+> Note: The frontend screens below are complete interactive UI implementations backed by in-memory mock data and client-side demo state. Real database schemas, server-side authentication, RLS policies, Realtime sync, and backend APIs remain pending in Phases 04–11.
+
+- [x] 03.13 — Member frontend screens: Dashboard, Onboarding, Live Workshop, QR Scanner UI, Avatar Editor, Shop, Inventory, Settings (mock UI)
+- [x] 03.14 — Captain frontend screens: Overview, Member Management, Attendance Records, Weekly QR Management, Reports, PDF Archive, Audit Logs, Captain Settings (mock UI)
+- [x] 03.15 — Client-side monthly PDF report generation and archive viewing with `pdf-lib` and Geist TTF fonts (mock data)
+- [x] 03.16 — Responsive layout and interaction verification across mobile, tablet and desktop viewports
+
+### Phase 03 Pre-Backend Demo Refinements
+
+#### Login Design v1.1
+- [x] Two-panel horizontal desktop login container and responsive mobile layout matching `docs/design/v1.1/login-reference.png`
+- [x] Vector red/white calendar-checkmark illustration and Yoklama branding panel (Light & Dark modes)
+- [x] Compact `IS_DEMO_MODE`-gated demo account selector (hidden in normal production builds)
+- [ ] Real authentication, password reset flow and backend session integration (deferred to Phase 05)
+
+#### Demo 01 — Organization, Privacy & Day-Based Reporting
+- [x] Unified root-level in-memory demo state (`MemberAvatarProvider`) preserving per-account avatar, coin balance and inventory across member and captain shells
+- [x] Four-role organizational hierarchy (`member`, `unit_captain`, `department_captain`, `team_captain`) with `Team → Departments → Units → Members` canonical mock structure
+- [x] Centralized frontend access-scope helpers enforcing unit, department and team visibility boundaries and protecting peer/higher captain attendance records (frontend prototype only)
+- [x] Shared live workshop attendance integration via Demo QR check-in/check-out with single-session deduplication for multi-unit members
+- [x] Privacy-focused day-based attendance reporting (weekly & monthly distinct attendance days, alphabetical ordering, neutral indicators, scoped day-based monthly PDFs, restricted legacy archive separation)
+- [ ] Backend database persistence, server-side authorization and Row Level Security enforcement (deferred to Phases 04–05 & 11)
+
+#### Demo 02 — Avatar, Shop & Inventory Experience
+- [x] Shop item try-on modal ("Üzerimde Dene") composing preview items onto the active user's current avatar without modifying saved state
+- [x] Live avatar preview synchronized across navbar, sidebar, purchase confirmation, purchase result, inventory, avatar editor and live workshop
+- [x] Purchase confirmation, insufficient balance handling, immediate equip ("Hemen Kuşan") and SPA demo account switching
+- [ ] Server-side coin economy, atomic purchase API and final pixel-art cosmetic assets (deferred to Phases 02 & 08–10)
+
+#### Demo 03 — Final Frontend Refinements & Integration Testing
+- [x] Live workshop active-only Turkish case-insensitive member search, canonical department filter, clear actions and neutral empty state without exposing absent members, unit memberships, timestamps, durations, coins or inventory
+- [x] Find My Avatar ("Sen" indicator, subtle theme-compatible outline, "Karakterimi Bul" scroll/highlight action shown only when checked in) verified with 8, 25, 50 and 100 synthetic active members and non-overlapping dynamic check-in slots
+- [x] Accessible Notification Panel (`role="dialog"`, Escape/outside-click/close, read/unread state, mark single/all read, exact empty state `"Henüz bildirimin yok."`, `/settings` preference sync, per-account isolation, `IS_DEMO_MODE` gating)
+- [x] Upcoming workshop activity cards audit confirming purely informational rows with no misleading chevrons or nonfunctional buttons
+- [x] Privacy regression review and demo-mode consistency verification across both Demo Mode (`NEXT_PUBLIC_DEMO_MODE="true"`) and Normal Production builds
+- [x] Full real-Chrome integration tests (member journey, all 3 captain journeys, account isolation, PDF blob generation) and responsive audit across 17 routes × 9 viewports (`320`–`1920px`) × Light & Dark modes (0 overflow, 0 broken images, 0 console/hydration errors)
+- [ ] Team demonstration feedback, frontend approval and Phase 03 pull request merge
 
 ## Phase 04 — Database Architecture
 
@@ -286,11 +326,20 @@ A task is complete when:
 - No levels, XP, badges or streaks
 - Cosmetic-only rewards
 
+## Security & Privacy Documentation
+
+Reference documents guiding Phases 04–15 (documentation baselines only; backend security controls and pending governance decisions remain unimplemented until verified in their respective phases):
+
+- [Threat Model](docs/security/THREAT_MODEL.md)
+- [Privacy Requirements](docs/security/PRIVACY_REQUIREMENTS.md)
+- [Security Checklist](docs/security/SECURITY_CHECKLIST.md)
+
 ## Pending Decisions
 
 - QR fraud prevention strategy
 - User invitation strategy
 - Forgotten check-out rules
+- Minimum attendance duration threshold
 - Avatar asset dimensions
 - Coin earning rate
 - Cosmetic item pricing

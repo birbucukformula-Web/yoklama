@@ -1,6 +1,9 @@
 import type { PDFFont, PDFPage } from "pdf-lib";
 import type { ReportPdfDocumentData } from "@/src/features/captain/reports/types/report";
-import { formatTotalDuration } from "@/src/features/captain/reports/utils/report-calculations";
+import {
+  ATTENDANCE_NON_EVALUATIVE_NOTE,
+  PROVISIONAL_DAY_CALCULATION_NOTE,
+} from "@/src/features/organization/utils/access-scope";
 
 export interface ReportPdfFontBytes {
   readonly regular: Uint8Array;
@@ -19,12 +22,6 @@ const FOOTER_RESERVE_Y = 70; // Minimum Y coordinate for body content above foot
 const TABLE_HEADER_HEIGHT = 24;
 const TABLE_ROW_HEIGHT = 21;
 const TABLE_TOTAL_ROW_HEIGHT = 24;
-
-// Column widths summing strictly to CONTENT_WIDTH (511.28 pt)
-const COL_NAME_WIDTH = 221.28;
-const COL_SESSIONS_WIDTH = 92;
-const COL_DURATION_WIDTH = 104;
-const COL_UNRESOLVED_WIDTH = 94;
 
 interface EmbeddedFonts {
   regular: PDFFont;
@@ -89,10 +86,13 @@ function wrapTextToLines(
 }
 
 /**
- * Generates an A4 portrait Monthly Attendance Report PDF following Yoklama Design v1.0.
+ * Generates an A4 portrait Day-Based Monthly Attendance Report PDF following Yoklama Design v1.0.
  *
- * Pure, framework-agnostic implementation accepting report data and raw Geist TTF font bytes,
- * allowing reuse in both browser preview and future server-side API routes / background jobs.
+ * - Displays member name, attendance days per calendar week (supporting 4–6 weeks including
+ *   partial weeks), total distinct attendance days, and neutral unresolved count.
+ * - Never includes individual attendance durations, session counts, rankings, XP, levels,
+ *   red absence indicators, or coin balances.
+ * - Pure, framework-agnostic implementation accepting report data and raw Geist TTF font bytes.
  */
 export async function generateMonthlyReportPdfBytes(
   payload: ReportPdfDocumentData,
@@ -124,23 +124,29 @@ export async function generateMonthlyReportPdfBytes(
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
 
-  // Full font embedding (subset: false) guarantees reliable ToUnicode CMap extraction
-  // and crisp rendering for all Turkish glyphs (ğ, Ğ, ı, İ, ş, Ş, ö, Ö, ü, Ü, ç, Ç).
   const fonts: EmbeddedFonts = {
     regular: await pdfDoc.embedFont(fontBytes.regular, { subset: false }),
     semiBold: await pdfDoc.embedFont(fontBytes.semiBold, { subset: false }),
     bold: await pdfDoc.embedFont(fontBytes.bold, { subset: false }),
   };
 
+  const weekCount = Math.max(1, payload.calendarWeeks.length);
+  const colWeekWidth = weekCount >= 6 ? 38 : weekCount === 5 ? 44 : 52;
+  const colTotalWidth = 64;
+  const colUnresolvedWidth = 62;
+  const colNameWidth =
+    CONTENT_WIDTH - weekCount * colWeekWidth - colTotalWidth - colUnresolvedWidth;
+
   pdfDoc.setTitle(`${payload.title} — Yoklama (Demo)`);
   pdfDoc.setAuthor("Yoklama");
   pdfDoc.setSubject(
-    `Aylık Atölye Katılım Raporu — ${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel}) — Kaptanlara Özel — Gizli`
+    `Gün Bazlı Aylık Atölye Katılım Raporu — ${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel}) — Kaptanlara Özel — Gizli`
   );
   pdfDoc.setKeywords([
     "Yoklama",
-    "Aylık Rapor",
+    "Gün Bazlı Rapor",
     payload.periodLabel,
+    payload.timezoneLabel,
     "Kaptanlara Özel",
     "Demo",
   ]);
@@ -167,6 +173,35 @@ export async function generateMonthlyReportPdfBytes(
     });
   };
 
+  const drawCenteredText = (
+    page: PDFPage,
+    text: string,
+    centerX: number,
+    y: number,
+    font: PDFFont,
+    size: number,
+    color: ReturnType<typeof rgb>
+  ) => {
+    const width = font.widthOfTextAtSize(text, size);
+    page.drawText(text, {
+      x: centerX - width / 2,
+      y,
+      size,
+      font,
+      color,
+    });
+  };
+
+  const getWeekCenterX = (weekIndexZeroBased: number): number =>
+    MARGIN_X +
+    colNameWidth +
+    weekIndexZeroBased * colWeekWidth +
+    colWeekWidth / 2;
+
+  const totalRightX =
+    MARGIN_X + colNameWidth + weekCount * colWeekWidth + colTotalWidth - 8;
+  const unresolvedRightX = MARGIN_X + CONTENT_WIDTH - 10;
+
   const drawTableHeader = (page: PDFPage, topY: number): number => {
     const rowBottomY = topY - TABLE_HEADER_HEIGHT;
 
@@ -181,7 +216,7 @@ export async function generateMonthlyReportPdfBytes(
     });
 
     const textY = rowBottomY + 8.5;
-    const headerSize = 8;
+    const headerSize = 7.75;
 
     page.drawText("Üye Adı Soyadı", {
       x: MARGIN_X + 10,
@@ -191,10 +226,22 @@ export async function generateMonthlyReportPdfBytes(
       color: COLORS.secondaryInk,
     });
 
+    payload.calendarWeeks.forEach((week, idx) => {
+      drawCenteredText(
+        page,
+        week.shortLabel,
+        getWeekCenterX(idx),
+        textY,
+        fonts.semiBold,
+        headerSize,
+        COLORS.secondaryInk
+      );
+    });
+
     drawRightAlignedText(
       page,
-      "Tamamlanan Oturum",
-      MARGIN_X + COL_NAME_WIDTH + COL_SESSIONS_WIDTH - 8,
+      "Toplam Gün",
+      totalRightX,
       textY,
       fonts.semiBold,
       headerSize,
@@ -203,23 +250,8 @@ export async function generateMonthlyReportPdfBytes(
 
     drawRightAlignedText(
       page,
-      "Toplam Süre",
-      MARGIN_X + COL_NAME_WIDTH + COL_SESSIONS_WIDTH + COL_DURATION_WIDTH - 8,
-      textY,
-      fonts.semiBold,
-      headerSize,
-      COLORS.secondaryInk
-    );
-
-    drawRightAlignedText(
-      page,
-      "İnceleme Bekleyen",
-      MARGIN_X +
-        COL_NAME_WIDTH +
-        COL_SESSIONS_WIDTH +
-        COL_DURATION_WIDTH +
-        COL_UNRESOLVED_WIDTH -
-        10,
+      "İnceleme",
+      unresolvedRightX,
       textY,
       fonts.semiBold,
       headerSize,
@@ -243,11 +275,11 @@ export async function generateMonthlyReportPdfBytes(
 
     const wordmarkWidth = fonts.bold.widthOfTextAtSize("YOKLAMA", 11);
     page.drawText(
-      `  ·  Aylık Atölye Katılım Raporu — ${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel})`,
+      `  ·  Gün Bazlı Aylık Katılım Raporu — ${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel})`,
       {
         x: MARGIN_X + wordmarkWidth,
         y: headerY + 1,
-        size: 8.25,
+        size: 8,
         font: fonts.regular,
         color: COLORS.secondaryInk,
       }
@@ -309,7 +341,7 @@ export async function generateMonthlyReportPdfBytes(
   const demoBannerText =
     payload.documentOrigin === "archived_snapshot"
       ? "ÖRNEK / DEMO ARŞİV RAPORU — Sabit geçmiş dönem anlık görüntüsü (geçici önizleme)"
-      : "ÖRNEK / DEMO RAPOR — Sentetik verilerle oluşturulan geçici önizleme belgesi";
+      : "ÖRNEK / DEMO RAPOR — Sentetik verilerle oluşturulan geçici gün bazlı önizleme";
 
   currentPage.drawText(demoBannerText, {
     x: MARGIN_X + 10,
@@ -348,7 +380,7 @@ export async function generateMonthlyReportPdfBytes(
 
   cursorY = bannerBottomY - 22;
 
-  // 2. Document Header (Left: YOKLAMA wordmark + report title; Right: metadata)
+  // 2. Document Header
   const headerTopY = cursorY;
 
   currentPage.drawText("YOKLAMA", {
@@ -359,20 +391,20 @@ export async function generateMonthlyReportPdfBytes(
     color: COLORS.ink,
   });
 
-  currentPage.drawText("Aylık Atölye Katılım Raporu", {
+  currentPage.drawText("Gün Bazlı Aylık Atölye Katılım Raporu", {
     x: MARGIN_X,
     y: headerTopY - 30,
-    size: 11.5,
+    size: 11.25,
     font: fonts.semiBold,
     color: COLORS.secondaryInk,
   });
 
   currentPage.drawText(
-    `${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel})`,
+    `${payload.periodLabel} (${payload.periodStartLabel} – ${payload.periodEndLabel})${payload.scopeLabel ? ` · ${payload.scopeLabel}` : ""}`,
     {
       x: MARGIN_X,
       y: headerTopY - 45,
-      size: 9.25,
+      size: 9,
       font: fonts.regular,
       color: COLORS.mutedInk,
     }
@@ -390,6 +422,10 @@ export async function generateMonthlyReportPdfBytes(
       value: `${payload.periodStartLabel} – ${payload.periodEndLabel}`,
     },
     {
+      label: "Saat Dilimi:",
+      value: payload.timezoneLabel,
+    },
+    {
       label: "Oluşturulma Tarihi:",
       value: payload.createdAtLabel,
     },
@@ -405,31 +441,31 @@ export async function generateMonthlyReportPdfBytes(
   ];
 
   metaRows.forEach((meta, index) => {
-    const lineY = headerTopY - 4 - index * 13.5;
+    const lineY = headerTopY - 2 - index * 12;
     const valueFont = meta.accent ? fonts.bold : fonts.semiBold;
     const valueColor = meta.accent ? COLORS.primary : COLORS.ink;
-    const valueWidth = valueFont.widthOfTextAtSize(meta.value, 8.25);
+    const valueWidth = valueFont.widthOfTextAtSize(meta.value, 8);
 
     currentPage.drawText(meta.value, {
       x: metaRightX - valueWidth,
       y: lineY,
-      size: 8.25,
+      size: 8,
       font: valueFont,
       color: valueColor,
     });
 
     const labelText = `${meta.label} `;
-    const labelWidth = fonts.regular.widthOfTextAtSize(labelText, 8.25);
+    const labelWidth = fonts.regular.widthOfTextAtSize(labelText, 8);
     currentPage.drawText(labelText, {
       x: metaRightX - valueWidth - labelWidth,
       y: lineY,
-      size: 8.25,
+      size: 8,
       font: fonts.regular,
       color: COLORS.mutedInk,
     });
   });
 
-  const headerDividerY = headerTopY - 58;
+  const headerDividerY = headerTopY - 62;
   currentPage.drawLine({
     start: { x: MARGIN_X, y: headerDividerY },
     end: { x: MARGIN_X + 86, y: headerDividerY },
@@ -443,32 +479,32 @@ export async function generateMonthlyReportPdfBytes(
     color: COLORS.border,
   });
 
-  cursorY = headerDividerY - 16;
+  cursorY = headerDividerY - 14;
 
-  // 3. Three Summary Cards
+  // 3. Three Day-Based Summary Cards (no durations, no session counts)
   const cardGap = 12;
   const cardWidth = (CONTENT_WIDTH - cardGap * 2) / 3;
-  const cardHeight = 66;
+  const cardHeight = 64;
   const cardBottomY = cursorY - cardHeight;
 
   const summaryCards = [
     {
-      label: "TAMAMLANAN OTURUM",
-      value: String(payload.totalCompletedSessions),
-      subtext: "Geçerli giriş ve çıkış kayıtları",
-      highlight: false,
+      label: "TOPLAM KATILIM GÜNÜ",
+      value: `${payload.totalAttendanceDays} gün`,
+      subtext: "Ayrık üye katılım günü toplamı",
+      highlight: true,
     },
     {
       label: "KATILAN ÜYE",
       value: `${payload.participatingMemberCount} / ${payload.totalMembers}`,
-      subtext: "En az 1 tamamlanan oturum",
+      subtext: "En az 1 tamamlanan katılım günü",
       highlight: false,
     },
     {
-      label: "TOPLAM KATILIM SÜRESİ",
-      value: formatTotalDuration(payload.totalCompletedDurationMinutes),
-      subtext: "Yalnızca tamamlanan oturumlar",
-      highlight: true,
+      label: "AKTİF ATÖLYE GÜNÜ",
+      value: `${payload.activeWorkshopDayCount} gün`,
+      subtext: "Katılım kaydedilen takvim günü",
+      highlight: false,
     },
   ];
 
@@ -497,7 +533,7 @@ export async function generateMonthlyReportPdfBytes(
 
     currentPage.drawText(card.label, {
       x: cardX + 12,
-      y: cardBottomY + cardHeight - 17,
+      y: cardBottomY + cardHeight - 16,
       size: 7.25,
       font: fonts.semiBold,
       color: COLORS.mutedInk,
@@ -505,34 +541,34 @@ export async function generateMonthlyReportPdfBytes(
 
     currentPage.drawText(card.value, {
       x: cardX + 12,
-      y: cardBottomY + 25,
-      size: 18,
+      y: cardBottomY + 24,
+      size: 17.5,
       font: fonts.bold,
       color: card.highlight ? COLORS.primary : COLORS.ink,
     });
 
     currentPage.drawText(card.subtext, {
       x: cardX + 12,
-      y: cardBottomY + 10,
-      size: 7.5,
+      y: cardBottomY + 9.5,
+      size: 7.25,
       font: fonts.regular,
       color: COLORS.secondaryInk,
     });
   });
 
-  cursorY = cardBottomY - 14;
+  cursorY = cardBottomY - 12;
 
-  // 4. Unresolved / Active Session Exclusion Notice (when applicable)
+  // 4. Neutral Unresolved / Active Notice (no red warning / no disciplinary framing)
   if (payload.activeSessionCount > 0 || payload.unresolvedSessionCount > 0) {
     const noticeParts: string[] = [];
     if (payload.activeSessionCount > 0) {
       noticeParts.push(
-        `${payload.activeSessionCount} devam eden aktif oturum tamamlanan süre toplamlarına dahil edilmemiştir.`
+        `${payload.activeSessionCount} devam eden aktif oturum tamamlanan gün toplamlarına dahil edilmemiştir.`
       );
     }
     if (payload.unresolvedSessionCount > 0) {
       noticeParts.push(
-        `Çıkış taraması eksik ${payload.unresolvedSessionCount} kayıt tamamlanan sürelere dahil edilmemiş ve tabloda ayrıca işaretlenmiştir.`
+        `Çıkış taraması eksik ${payload.unresolvedSessionCount} kayıt tamamlanan günlere dahil edilmemiş ve İnceleme sütununda ayrıca belirtilmiştir.`
       );
     }
 
@@ -540,14 +576,14 @@ export async function generateMonthlyReportPdfBytes(
     const wrappedNoticeLines = wrapTextToLines(
       noticeText,
       fonts.regular,
-      8.25,
+      8,
       CONTENT_WIDTH - 24
     );
 
-    const lineHeight = 12;
+    const lineHeight = 11.5;
     const noticeBoxHeight = Math.max(
-      28,
-      wrappedNoticeLines.length * lineHeight + 14
+      26,
+      wrappedNoticeLines.length * lineHeight + 12
     );
     const noticeBottomY = cursorY - noticeBoxHeight;
 
@@ -556,8 +592,8 @@ export async function generateMonthlyReportPdfBytes(
       y: noticeBottomY,
       width: CONTENT_WIDTH,
       height: noticeBoxHeight,
-      color: COLORS.accentFill,
-      borderColor: COLORS.accentBorder,
+      color: COLORS.subtleSurface,
+      borderColor: COLORS.border,
       borderWidth: 0.75,
     });
     currentPage.drawRectangle({
@@ -565,33 +601,70 @@ export async function generateMonthlyReportPdfBytes(
       y: noticeBottomY,
       width: 3,
       height: noticeBoxHeight,
-      color: COLORS.primary,
+      color: COLORS.secondaryInk,
     });
 
     wrappedNoticeLines.forEach((line, idx) => {
       currentPage.drawText(line, {
         x: MARGIN_X + 12,
-        y: cursorY - 15 - idx * lineHeight,
-        size: 8.25,
+        y: cursorY - 14 - idx * lineHeight,
+        size: 8,
         font: idx === 0 ? fonts.semiBold : fonts.regular,
-        color: COLORS.primaryDark,
+        color: COLORS.secondaryInk,
       });
     });
 
-    cursorY = noticeBottomY - 16;
-  } else {
-    cursorY -= 4;
+    cursorY = noticeBottomY - 12;
   }
 
-  // 5. Member Attendance Table Section Header
+  // 5. Calendar Weeks Legend Strip (clarifies partial & 4-6 calendar week boundaries)
+  const weekLegendText = `Takvim Haftaları (${payload.calendarWeeks.length} hafta): ${payload.calendarWeeks
+    .map(
+      (week) =>
+        `${week.shortLabel}: ${week.rangeLabel}${week.isPartial ? " (kısmi)" : ""}`
+    )
+    .join("  ·  ")}`;
+
+  const legendLines = wrapTextToLines(
+    weekLegendText,
+    fonts.regular,
+    7.5,
+    CONTENT_WIDTH - 16
+  );
+  const legendHeight = legendLines.length * 10.5 + 10;
+  const legendBottomY = cursorY - legendHeight;
+
+  currentPage.drawRectangle({
+    x: MARGIN_X,
+    y: legendBottomY,
+    width: CONTENT_WIDTH,
+    height: legendHeight,
+    color: COLORS.white,
+    borderColor: COLORS.border,
+    borderWidth: 0.6,
+  });
+
+  legendLines.forEach((line, idx) => {
+    currentPage.drawText(line, {
+      x: MARGIN_X + 8,
+      y: cursorY - 11.5 - idx * 10.5,
+      size: 7.5,
+      font: idx === 0 ? fonts.semiBold : fonts.regular,
+      color: COLORS.secondaryInk,
+    });
+  });
+
+  cursorY = legendBottomY - 14;
+
+  // 6. Member Attendance Table Section Header
   const sortedMemberRows = [...payload.memberRows].sort((a, b) =>
     a.fullName.localeCompare(b.fullName, "tr-TR")
   );
 
-  currentPage.drawText("Üye Bazlı Katılım Özeti", {
+  currentPage.drawText("Üye Bazlı Haftalık & Aylık Katılım Günü Özeti", {
     x: MARGIN_X,
     y: cursorY - 10,
-    size: 11,
+    size: 10.75,
     font: fonts.semiBold,
     color: COLORS.ink,
   });
@@ -608,21 +681,10 @@ export async function generateMonthlyReportPdfBytes(
 
   cursorY -= 18;
 
-  // Draw initial table header on Page 1
+  // Initial table header on Page 1
   cursorY = drawTableHeader(currentPage, cursorY);
 
-  // 6. Table Rows with Automatic Pagination & Repeated Headers
-  const sessionsRightX = MARGIN_X + COL_NAME_WIDTH + COL_SESSIONS_WIDTH - 8;
-  const durationRightX =
-    MARGIN_X + COL_NAME_WIDTH + COL_SESSIONS_WIDTH + COL_DURATION_WIDTH - 8;
-  const unresolvedRightX =
-    MARGIN_X +
-    COL_NAME_WIDTH +
-    COL_SESSIONS_WIDTH +
-    COL_DURATION_WIDTH +
-    COL_UNRESOLVED_WIDTH -
-    10;
-
+  // 7. Table Rows with Automatic Pagination & Repeated Headers
   if (sortedMemberRows.length === 0) {
     const emptyRowBottomY = cursorY - 34;
     currentPage.drawRectangle({
@@ -664,7 +726,6 @@ export async function generateMonthlyReportPdfBytes(
         color: isZebra ? COLORS.zebraRow : COLORS.white,
       });
 
-      // Row horizontal hairline and side borders
       currentPage.drawLine({
         start: { x: MARGIN_X, y: rowBottomY },
         end: { x: MARGIN_X + CONTENT_WIDTH, y: rowBottomY },
@@ -688,44 +749,43 @@ export async function generateMonthlyReportPdfBytes(
       const safeName = truncateTextToWidth(
         row.fullName,
         fonts.semiBold,
-        8.75,
-        COL_NAME_WIDTH - 20
+        8.5,
+        colNameWidth - 16
       );
 
       currentPage.drawText(safeName, {
         x: MARGIN_X + 10,
         y: textY,
-        size: 8.75,
+        size: 8.5,
         font: fonts.semiBold,
         color: COLORS.ink,
       });
 
-      drawRightAlignedText(
-        currentPage,
-        String(row.completedSessions),
-        sessionsRightX,
-        textY,
-        fonts.regular,
-        8.75,
-        row.completedSessions > 0 ? COLORS.ink : COLORS.mutedInk
-      );
+      payload.calendarWeeks.forEach((_week, weekIdx) => {
+        const dayCount = row.weeklyAttendanceDays[weekIdx] ?? 0;
+        drawCenteredText(
+          currentPage,
+          dayCount > 0 ? String(dayCount) : "—",
+          getWeekCenterX(weekIdx),
+          textY,
+          dayCount > 0 ? fonts.semiBold : fonts.regular,
+          8.5,
+          dayCount > 0 ? COLORS.ink : COLORS.mutedInk
+        );
+      });
 
       drawRightAlignedText(
         currentPage,
-        row.completedDurationMinutes > 0
-          ? formatTotalDuration(row.completedDurationMinutes)
-          : "—",
-        durationRightX,
+        `${row.totalAttendanceDays} gün`,
+        totalRightX,
         textY,
-        fonts.regular,
-        8.75,
-        row.completedDurationMinutes > 0 ? COLORS.ink : COLORS.mutedInk
+        row.totalAttendanceDays > 0 ? fonts.semiBold : fonts.regular,
+        8.5,
+        row.totalAttendanceDays > 0 ? COLORS.ink : COLORS.mutedInk
       );
 
       const unresolvedText =
-        row.unresolvedSessions > 0
-          ? `${row.unresolvedSessions} çıkış eksik`
-          : "—";
+        row.unresolvedSessions > 0 ? `${row.unresolvedSessions} eksik` : "—";
 
       drawRightAlignedText(
         currentPage,
@@ -733,14 +793,14 @@ export async function generateMonthlyReportPdfBytes(
         unresolvedRightX,
         textY,
         row.unresolvedSessions > 0 ? fonts.semiBold : fonts.regular,
-        8.25,
-        row.unresolvedSessions > 0 ? COLORS.primary : COLORS.mutedInk
+        8,
+        row.unresolvedSessions > 0 ? COLORS.secondaryInk : COLORS.mutedInk
       );
 
       cursorY = rowBottomY;
     });
 
-    // 7. Table Total Row (starts a continuation page with header if it would collide with footer)
+    // 8. Table Total Row
     if (cursorY - TABLE_TOTAL_ROW_HEIGHT < FOOTER_RESERVE_Y) {
       const next = startContinuationPage();
       currentPage = next.page;
@@ -766,61 +826,71 @@ export async function generateMonthlyReportPdfBytes(
 
     const totalTextY = totalBottomY + 8.5;
     currentPage.drawText(
-      `Genel Toplam (${payload.participatingMemberCount} katılan üye)`,
+      truncateTextToWidth(
+        `Toplam (${payload.participatingMemberCount} üye)`,
+        fonts.bold,
+        8.25,
+        colNameWidth - 14
+      ),
       {
         x: MARGIN_X + 10,
         y: totalTextY,
-        size: 8.5,
+        size: 8.25,
         font: fonts.bold,
         color: COLORS.ink,
       }
     );
 
-    drawRightAlignedText(
-      currentPage,
-      String(payload.totalCompletedSessions),
-      sessionsRightX,
-      totalTextY,
-      fonts.bold,
-      8.5,
-      COLORS.ink
-    );
+    payload.calendarWeeks.forEach((_week, weekIdx) => {
+      const weekSum = sortedMemberRows.reduce(
+        (sum, row) => sum + (row.weeklyAttendanceDays[weekIdx] ?? 0),
+        0
+      );
+      drawCenteredText(
+        currentPage,
+        weekSum > 0 ? String(weekSum) : "—",
+        getWeekCenterX(weekIdx),
+        totalTextY,
+        fonts.bold,
+        8.25,
+        weekSum > 0 ? COLORS.ink : COLORS.mutedInk
+      );
+    });
 
     drawRightAlignedText(
       currentPage,
-      formatTotalDuration(payload.totalCompletedDurationMinutes),
-      durationRightX,
+      `${payload.totalAttendanceDays} gün`,
+      totalRightX,
       totalTextY,
       fonts.bold,
-      8.5,
+      8.25,
       COLORS.primary
     );
 
     drawRightAlignedText(
       currentPage,
       payload.unresolvedSessionCount > 0
-        ? `${payload.unresolvedSessionCount} çıkış eksik`
+        ? `${payload.unresolvedSessionCount} eksik`
         : "—",
       unresolvedRightX,
       totalTextY,
       fonts.bold,
-      8.25,
-      payload.unresolvedSessionCount > 0 ? COLORS.primary : COLORS.mutedInk
+      8,
+      payload.unresolvedSessionCount > 0 ? COLORS.secondaryInk : COLORS.mutedInk
     );
 
     cursorY = totalBottomY;
   }
 
-  // 8. Closing Governance Footnote (only place on current page if comfortably above footer)
-  const footnoteText =
-    "Not: Bu belge yalnızca tamamlanmış atölye katılım özetlerini içerir. Sıralama, liderlik tablosu, XP, seviye veya üye coin bakiyesi yer almaz. Örnek/demo verilerle oluşturulmuştur.";
+  // 9. Closing Governance & Provisional Rule Footnote
+  const footnoteText = `Not: ${ATTENDANCE_NON_EVALUATIVE_NOTE} ${PROVISIONAL_DAY_CALCULATION_NOTE} Bu belgede bireysel süreler, sıralamalar, liderlik tablosu, XP, seviye veya coin bakiyesi yer almaz. Örnek/demo verilerle oluşturulmuştur.`;
   const footnoteLines = wrapTextToLines(
     footnoteText,
     fonts.regular,
-    7.5,
+    7.35,
     CONTENT_WIDTH
   );
-  const footnoteNeededHeight = footnoteLines.length * 10.5 + 14;
+  const footnoteNeededHeight = footnoteLines.length * 10 + 16;
 
   if (cursorY - footnoteNeededHeight < FOOTER_RESERVE_Y) {
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
@@ -831,14 +901,14 @@ export async function generateMonthlyReportPdfBytes(
   footnoteLines.forEach((line, index) => {
     currentPage.drawText(line, {
       x: MARGIN_X,
-      y: cursorY - 16 - index * 10.5,
-      size: 7.5,
+      y: cursorY - 15 - index * 10,
+      size: 7.35,
       font: fonts.regular,
       color: COLORS.mutedInk,
     });
   });
 
-  // 9. Second Pass: Draw Persistent Footer & Page Numbers on EVERY Page
+  // 10. Second Pass: Persistent Footer & Page Numbers on EVERY Page
   const allPages = pdfDoc.getPages();
   const totalPages = allPages.length;
 

@@ -6,10 +6,16 @@ import { AppearanceSettings } from "@/src/features/settings/components/appearanc
 import { NotificationSettings } from "@/src/features/settings/components/notification-settings";
 import { ProfileSummary } from "@/src/features/settings/components/profile-summary";
 import { SecuritySettings } from "@/src/features/settings/components/security-settings";
-import { MOCK_ACCOUNT_INFO } from "@/src/features/settings/data/mock-settings";
+import type { MockMemberAccountInfo } from "@/src/features/settings/types/settings";
 
 export function SettingsView() {
-  const { savedAvatar } = useMemberAvatar();
+  const { activeAccount, savedAvatar } = useMemberAvatar();
+
+  const accountInfo: MockMemberAccountInfo = {
+    fullName: activeAccount.fullName,
+    email: activeAccount.email,
+    roleLabel: activeAccount.roleLabel,
+  };
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -23,8 +29,8 @@ export function SettingsView() {
         </p>
       </div>
 
-      <ProfileSummary avatar={savedAvatar} account={MOCK_ACCOUNT_INFO} />
-      <AccountInformation account={MOCK_ACCOUNT_INFO} />
+      <ProfileSummary avatar={savedAvatar} account={accountInfo} />
+      <AccountInformation account={accountInfo} />
       <AppearanceSettings />
       <NotificationSettings />
       <SecuritySettings />
