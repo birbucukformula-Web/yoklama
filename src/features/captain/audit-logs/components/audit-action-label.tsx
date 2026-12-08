@@ -7,8 +7,12 @@ const ACTION_BADGE_STYLES: Record<AuditActionType, string> = {
     "border-emerald-600/20 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300",
   member_role_updated:
     "border-primary/25 bg-accent text-accent-foreground dark:border-primary/35 dark:bg-primary/15 dark:text-red-300",
+  member_units_updated:
+    "border-border bg-muted text-foreground",
   member_status_updated:
     "border-amber-600/25 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
+  attendance_detail_accessed:
+    "border-primary/25 bg-accent text-accent-foreground dark:border-primary/35 dark:bg-primary/15 dark:text-red-300",
   attendance_corrected:
     "border-amber-600/25 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
   qr_renewed:

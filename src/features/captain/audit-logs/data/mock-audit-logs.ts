@@ -7,7 +7,9 @@ import type {
 export const AUDIT_ACTION_LABELS: Record<AuditActionType, string> = {
   member_created: "Üye Oluşturma",
   member_role_updated: "Rol Güncelleme",
+  member_units_updated: "Birim Güncelleme",
   member_status_updated: "Durum Güncelleme",
+  attendance_detail_accessed: "Detaylı Kayıt İnceleme",
   attendance_corrected: "Yoklama Düzeltme",
   qr_renewed: "Manuel QR Yenileme",
   monthly_report_generated: "Aylık Rapor",
@@ -16,24 +18,27 @@ export const AUDIT_ACTION_LABELS: Record<AuditActionType, string> = {
 };
 
 /**
- * Synthetic captain-only audit log records for Phase 03.22 frontend preview.
- * - Reuses existing captain & member identities from mock-members.ts.
- * - Strictly excludes passwords, auth tokens, QR token secrets, GPS coordinates,
- *   and sensitive personal data.
- * - Previous frontend interactions do not write to this static dataset; real
- *   append-only audit logging will be implemented in backend phases.
+ * Synthetic captain-only audit log fixtures aligned with the three-role model
+ * (member, department_captain, team_captain).
+ * - Team-wide privileged operations (QR renewal, reports/archive, role changes,
+ *   attendance corrections, system settings) are attributed solely to team_captain (Ayşe M.).
+ * - Department-scoped ordinary-member unit/status fixtures are attributed only to
+ *   authorized department_captain accounts within their own managed department.
+ * - Former unit_captain identities (e.g., Mert D.) never appear as privileged actors.
+ * - Strictly excludes passwords, auth tokens, QR secrets, GPS coordinates, and
+ *   private workshop visibility preferences.
  */
 export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   {
     id: "audit-2026-12-02-01",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "qr_renewed",
     targetType: "qr",
     targetId: "qr-week-2026-w49",
     targetLabel: "Haftalık Yoklama QR",
     description:
-      "Haftalık atölye yoklama QR kodu yetkili kaptan tarafından manuel olarak yenilendi.",
+      "Haftalık atölye yoklama QR kodu Takım Kaptanı tarafından manuel olarak yenilendi (sentetik örnek).",
     createdAt: "2026-12-02T17:45:00+03:00",
     dateKey: "2026-12-02",
     dateLabel: "2 Ara 2026",
@@ -41,14 +46,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-12-02-02",
-    actorId: "member-zeynep",
-    actorName: "Zeynep T.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "attendance_corrected",
     targetType: "attendance",
     targetId: "att-2026-11-30-member-kaan",
     targetLabel: "Kaan U.",
     description:
-      "30 Kas 2026 tarihli eksik çıkış taraması inceleme notu güncellendi.",
+      "30 Kas 2026 tarihli eksik çıkış taraması için inceleme notu Takım Kaptanı tarafından güncellendi (sentetik örnek).",
     createdAt: "2026-12-02T16:20:00+03:00",
     dateKey: "2026-12-02",
     dateLabel: "2 Ara 2026",
@@ -63,7 +68,7 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
     targetId: "settings-workshop-info",
     targetLabel: "Atölye Bilgileri",
     description:
-      "Atölye çalışma alanı açıklama metni güncellendi.",
+      "Atölye çalışma alanı açıklama metni güncellendi (sentetik örnek).",
     createdAt: "2026-12-02T14:10:00+03:00",
     dateKey: "2026-12-02",
     dateLabel: "2 Ara 2026",
@@ -71,14 +76,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-12-01-01",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "report_archived",
     targetType: "report",
-    targetId: "archive-2026-11",
-    targetLabel: "Kasım 2026 Raporu",
+    targetId: "archive-2026-11-day",
+    targetLabel: "Kasım 2026 Gün Bazlı Raporu",
     description:
-      "Kasım 2026 aylık katılım raporu salt okunur arşiv kaydına alındı.",
+      "Kasım 2026 aylık gün bazlı katılım raporu salt okunur arşiv kaydına alındı (sentetik örnek).",
     createdAt: "2026-12-01T10:15:00+03:00",
     dateKey: "2026-12-01",
     dateLabel: "1 Ara 2026",
@@ -86,14 +91,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-12-01-02",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "monthly_report_generated",
     targetType: "report",
     targetId: "report-2026-11",
-    targetLabel: "Kasım 2026 Raporu",
+    targetLabel: "Kasım 2026 Gün Bazlı Raporu",
     description:
-      "Kasım 2026 dönemi için aylık atölye katılım raporu oluşturuldu.",
+      "Kasım 2026 dönemi için aylık gün bazlı atölye katılım raporu oluşturuldu (sentetik örnek).",
     createdAt: "2026-12-01T10:08:00+03:00",
     dateKey: "2026-12-01",
     dateLabel: "1 Ara 2026",
@@ -101,14 +106,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-30-01",
-    actorId: "member-zeynep",
-    actorName: "Zeynep T.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "attendance_corrected",
     targetType: "attendance",
     targetId: "att-2026-11-29-member-onur",
     targetLabel: "Onur G.",
     description:
-      "29 Kas 2026 oturumu için eksik çıkış kaydı inceleme listesine eklendi.",
+      "29 Kas 2026 oturumu için eksik çıkış kaydı inceleme listesine eklendi (sentetik örnek).",
     createdAt: "2026-11-30T19:12:00+03:00",
     dateKey: "2026-11-30",
     dateLabel: "30 Kas 2026",
@@ -123,7 +128,7 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
     targetId: "member-irem",
     targetLabel: "İrem L.",
     description:
-      "Davetli ekip üyesi için yeni üye hesabı oluşturuldu.",
+      "Davetli ekip üyesi için yeni üye hesabı oluşturuldu (sentetik örnek).",
     createdAt: "2026-11-30T18:05:00+03:00",
     dateKey: "2026-11-30",
     dateLabel: "30 Kas 2026",
@@ -131,14 +136,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-30-03",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "member_status_updated",
     targetType: "member",
     targetId: "member-tolga",
     targetLabel: "Tolga Ç.",
     description:
-      "Üye hesap durumu aktif durumundan pasif durumuna alındı.",
+      "Üye hesap durumu Takım Kaptanı tarafından aktif durumundan pasif durumuna alındı (sentetik örnek).",
     createdAt: "2026-11-30T17:58:00+03:00",
     dateKey: "2026-11-30",
     dateLabel: "30 Kas 2026",
@@ -148,12 +153,12 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
     id: "audit-2026-11-29-01",
     actorId: "member-zeynep",
     actorName: "Zeynep T.",
-    actionType: "member_role_updated",
+    actionType: "member_units_updated",
     targetType: "member",
-    targetId: "member-ayse",
-    targetLabel: "Ayşe M.",
+    targetId: "member-lidya",
+    targetLabel: "Lidya Su",
     description:
-      "Ekip üyesinin rolü üye rolünden kaptan rolüne güncellendi.",
+      "Yazılım Departmanı üyesinin birim üyelikleri (Web, Oyun) Departman Kaptanı tarafından güncellendi (sentetik örnek).",
     createdAt: "2026-11-29T15:30:00+03:00",
     dateKey: "2026-11-29",
     dateLabel: "29 Kas 2026",
@@ -161,14 +166,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-29-02",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "captain_settings_updated",
     targetType: "settings",
     targetId: "settings-notifications",
     targetLabel: "Bildirim Ayarları",
     description:
-      "Kaptan bildirim tercihleri güncellendi.",
+      "Kaptan bildirim tercihleri güncellendi (sentetik örnek).",
     createdAt: "2026-11-29T13:40:00+03:00",
     dateKey: "2026-11-29",
     dateLabel: "29 Kas 2026",
@@ -183,7 +188,7 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
     targetId: "qr-week-2026-w48",
     targetLabel: "Haftalık Yoklama QR",
     description:
-      "48. hafta atölye yoklaması için yeni haftalık QR kodu aktif edildi.",
+      "48. hafta atölye yoklaması için yeni haftalık QR kodu aktif edildi (sentetik örnek).",
     createdAt: "2026-11-25T09:15:00+03:00",
     dateKey: "2026-11-25",
     dateLabel: "25 Kas 2026",
@@ -191,14 +196,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-25-02",
-    actorId: "member-zeynep",
-    actorName: "Zeynep T.",
+    actorId: "member-deniz",
+    actorName: "Deniz S.",
     actionType: "member_status_updated",
     targetType: "member",
     targetId: "member-tarik",
     targetLabel: "Tarık F.",
     description:
-      "Üye hesap durumu pasif olarak güncellendi.",
+      "Donanım (Örnek) Departmanı üyesinin hesap durumu Departman Kaptanı tarafından pasif olarak güncellendi (sentetik örnek).",
     createdAt: "2026-11-25T09:02:00+03:00",
     dateKey: "2026-11-25",
     dateLabel: "25 Kas 2026",
@@ -206,14 +211,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-01-01",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "report_archived",
     targetType: "report",
-    targetId: "archive-2026-10",
-    targetLabel: "Ekim 2026 Raporu",
+    targetId: "archive-2026-10-day",
+    targetLabel: "Ekim 2026 Gün Bazlı Raporu",
     description:
-      "Ekim 2026 aylık katılım raporu arşiv kaydına eklendi.",
+      "Ekim 2026 aylık gün bazlı katılım raporu arşiv kaydına eklendi (sentetik örnek).",
     createdAt: "2026-11-01T11:20:00+03:00",
     dateKey: "2026-11-01",
     dateLabel: "1 Kas 2026",
@@ -221,14 +226,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
   {
     id: "audit-2026-11-01-02",
-    actorId: "member-mert",
-    actorName: "Mert D.",
+    actorId: "member-ayse",
+    actorName: "Ayşe M.",
     actionType: "monthly_report_generated",
     targetType: "report",
     targetId: "report-2026-10",
-    targetLabel: "Ekim 2026 Raporu",
+    targetLabel: "Ekim 2026 Gün Bazlı Raporu",
     description:
-      "Ekim 2026 dönemi aylık katılım raporu oluşturuldu.",
+      "Ekim 2026 dönemi aylık gün bazlı katılım raporu oluşturuldu (sentetik örnek).",
     createdAt: "2026-11-01T11:12:00+03:00",
     dateKey: "2026-11-01",
     dateLabel: "1 Kas 2026",
@@ -236,10 +241,14 @@ export const MOCK_AUDIT_LOGS: readonly AuditLogRecord[] = Object.freeze([
   },
 ]);
 
+export function extractAvailableAuditDates(
+  logs: readonly AuditLogRecord[]
+): readonly AuditDateOption[] {
+  return Array.from(
+    new Map(logs.map((record) => [record.dateKey, record.dateLabel])).entries()
+  ).map(([dateKey, label]) => ({ dateKey, label }));
+}
+
 export const AVAILABLE_AUDIT_DATES: readonly AuditDateOption[] = Object.freeze(
-  Array.from(
-    new Map(
-      MOCK_AUDIT_LOGS.map((record) => [record.dateKey, record.dateLabel])
-    ).entries()
-  ).map(([dateKey, label]) => ({ dateKey, label }))
+  extractAvailableAuditDates(MOCK_AUDIT_LOGS)
 );

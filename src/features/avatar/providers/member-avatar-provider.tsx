@@ -9,12 +9,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import {
   INITIAL_OWNED_SHOP_ITEM_IDS,
   canEquipItem,
   getAvatarItemById,
 } from "@/src/features/avatar/data/mock-ownership";
-import { STARTER_ITEMS } from "@/src/features/avatar/data/starter-items";
+import {
+  DEFAULT_AVATAR_CONFIG,
+  STARTER_ITEMS,
+} from "@/src/features/avatar/data/starter-items";
 import type {
   AvatarCategory,
   AvatarConfiguration,
@@ -25,29 +29,52 @@ import {
   enrichAttendanceRecord,
 } from "@/src/features/captain/attendance/data/mock-attendance-records";
 import type { EnrichedAttendanceRecord } from "@/src/features/captain/attendance/types/attendance-record";
+import { MOCK_AUDIT_LOGS } from "@/src/features/captain/audit-logs/data/mock-audit-logs";
+import type { AuditLogRecord } from "@/src/features/captain/audit-logs/types/audit-log";
 import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
+import type { CaptainMemberRecord } from "@/src/features/captain/members/types/member";
 import {
   getReportingDateKey,
   qualifiesForProvisionalAttendanceDay,
 } from "@/src/features/captain/reports/utils/report-calculations";
-import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { createInitialDemoNotifications } from "@/src/features/notifications/data/mock-notifications";
 import type { DemoNotification } from "@/src/features/notifications/types/notification";
+import {
+  getDepartmentName,
+  getMemberAssignment,
+  getRoleLabel,
+} from "@/src/features/organization/data/mock-organization";
+import type {
+  AccessViewer,
+  MemberOrganizationAssignment,
+  MemberRole,
+} from "@/src/features/organization/types/organization";
+import type {
+  AttendanceCorrectionRequest,
+  CreateRosterMemberInput,
+  RosterMutationOutcome,
+  UpdateMemberStatusInput,
+  UpdateMemberUnitsInput,
+  WorkshopVisibilityPreference,
+} from "@/src/features/organization/types/shared-foundation";
+import {
+  canViewDepartmentManageableMember,
+  canViewMemberInRoster,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
+import {
+  addMemberToRoster,
+  buildMemberAssignmentMap,
+  memberRecordToAssignment,
+  updateMemberRoleInRoster,
+  updateMemberStatusInRoster,
+  updateMemberUnitsInRoster,
+} from "@/src/features/organization/utils/roster-state-helpers";
 import { INITIAL_NOTIFICATION_PREFERENCES } from "@/src/features/settings/data/mock-settings";
 import type {
   NotificationPreferenceId,
   NotificationPreferencesState,
 } from "@/src/features/settings/types/settings";
-import {
-  getDepartmentName,
-  getMemberAssignment,
-  getRoleLabel,
-  getUnitName,
-} from "@/src/features/organization/data/mock-organization";
-import type {
-  AccessViewer,
-  MemberRole,
-} from "@/src/features/organization/types/organization";
 import { getShopItemById } from "@/src/features/shop/data/mock-shop-items";
 import type { PurchaseOutcome } from "@/src/features/shop/types/shop";
 import {
@@ -76,8 +103,10 @@ export interface DemoAccountProfile extends AccessViewer {
   readonly scopeSubtitle: string;
 }
 
-export interface DemoAccountState {
-  readonly profile: DemoAccountProfile;
+interface DemoAccountPrivateSlice {
+  readonly id: DemoAccountId;
+  readonly firstName: string;
+  readonly initials: string;
   readonly savedAvatar: AvatarConfiguration;
   readonly coinBalance: number;
   readonly ownedItemIds: readonly string[];
@@ -100,13 +129,24 @@ export interface PersonalAttendanceSummary {
 
 interface UnifiedDemoState {
   readonly activeAccountId: DemoAccountId;
-  readonly accounts: Record<DemoAccountId, DemoAccountState>;
+  readonly accounts: Record<DemoAccountId, DemoAccountPrivateSlice>;
+  readonly members: readonly CaptainMemberRecord[];
   readonly attendanceRecords: readonly EnrichedAttendanceRecord[];
+  readonly auditLogs: readonly AuditLogRecord[];
+  /**
+   * Private per-member workshop visibility map.
+   * Never exposed directly to components; accessed only for the owning account
+   * and internal derivation of visible workshop participants.
+   */
+  readonly visibilityByMemberId: Readonly<
+    Record<string, WorkshopVisibilityPreference>
+  >;
+  readonly correctionRequests: readonly AttendanceCorrectionRequest[];
 }
 
 export interface MemberAvatarContextValue {
-  // Active demo account identity, role & organizational scope
-  activeAccount: DemoAccountProfile;
+  // Active viewer identity, role & scope (null when unauthenticated / production mode)
+  activeAccount: DemoAccountProfile | null;
   availableDemoAccounts: readonly DemoAccountProfile[];
   selectDemoAccount: (accountId: DemoAccountId) => void;
 
@@ -119,7 +159,13 @@ export interface MemberAvatarContextValue {
   equipItem: (category: AvatarCategory, itemId: string) => boolean;
   purchaseItem: (itemId: string) => PurchaseOutcome;
 
-  // Shared live workshop & attendance session state
+  // Own private workshop visibility preference (never exposed for other accounts)
+  workshopVisibility: WorkshopVisibilityPreference;
+  setOwnWorkshopVisibility: (
+    preference: Exclude<WorkshopVisibilityPreference, "unset">
+  ) => void;
+
+  // Shared live workshop (visible participants only) & attendance state
   attendanceRecords: readonly EnrichedAttendanceRecord[];
   activeWorkshopMembers: readonly ActiveWorkshopMember[];
   isCurrentUserCheckedIn: boolean;
@@ -127,6 +173,33 @@ export interface MemberAvatarContextValue {
   personalAttendanceSummary: PersonalAttendanceSummary;
   performDemoCheckIn: () => DemoAttendanceActionResult;
   performDemoCheckOut: () => DemoAttendanceActionResult;
+
+  // Canonical roster (scoped to active viewer's authority) & guarded mutations
+  authorizedRoster: readonly CaptainMemberRecord[];
+  departmentManageableRoster: readonly CaptainMemberRecord[];
+  getCanonicalAssignment: (memberId: string) => MemberOrganizationAssignment;
+  addRosterMember: (
+    input: CreateRosterMemberInput
+  ) => RosterMutationOutcome<CaptainMemberRecord>;
+  updateRosterMemberRole: (
+    targetMemberId: string,
+    nextRole: MemberRole
+  ) => RosterMutationOutcome;
+  updateRosterMemberUnits: (
+    targetMemberId: string,
+    input: UpdateMemberUnitsInput
+  ) => RosterMutationOutcome;
+  updateRosterMemberStatus: (
+    targetMemberId: string,
+    input: UpdateMemberStatusInput
+  ) => RosterMutationOutcome;
+
+  // Scoped append-only audit logs (team_captain only; empty for all other roles)
+  auditLogs: readonly AuditLogRecord[];
+
+  // Minimal correction request foundation (scoped read-only selectors for REV.05/REV.07)
+  ownCorrectionRequests: readonly AttendanceCorrectionRequest[];
+  teamCorrectionRequests: readonly AttendanceCorrectionRequest[];
 
   // Per-account synthetic demo notifications & preferences (isolated per account)
   notifications: readonly DemoNotification[];
@@ -137,6 +210,13 @@ export interface MemberAvatarContextValue {
   markAllNotificationsAsRead: () => void;
 }
 
+const DEMO_ACCOUNT_ORDER: readonly DemoAccountId[] = [
+  "member-lidya",
+  "member-mert",
+  "member-zeynep",
+  "member-ayse",
+];
+
 function cloneAvatar(config: AvatarConfiguration): AvatarConfiguration {
   return {
     baseId: config.baseId,
@@ -145,48 +225,59 @@ function cloneAvatar(config: AvatarConfiguration): AvatarConfiguration {
   };
 }
 
-function buildScopeSubtitle(memberId: string): string {
-  const assignment = getMemberAssignment(memberId);
+function buildScopeSubtitle(assignment: MemberOrganizationAssignment): string {
   const deptName = getDepartmentName(assignment.departmentId);
 
   if (assignment.role === "team_captain") {
     return "Tüm Takım";
   }
-  if (assignment.role === "department_captain" && assignment.managedDepartmentId) {
+  if (
+    assignment.role === "department_captain" &&
+    assignment.managedDepartmentId
+  ) {
     return `${getDepartmentName(assignment.managedDepartmentId)} Departmanı`;
-  }
-  if (assignment.role === "unit_captain" && assignment.managedUnitId) {
-    return `${deptName} / ${getUnitName(assignment.managedUnitId)} Birimi`;
   }
   return deptName;
 }
 
-function buildDemoAccount(
+function deriveDemoProfile(
+  slice: DemoAccountPrivateSlice,
+  rosterMember: CaptainMemberRecord | undefined
+): DemoAccountProfile {
+  const assignment = rosterMember
+    ? memberRecordToAssignment(rosterMember)
+    : getMemberAssignment(slice.id);
+  const departmentName = getDepartmentName(assignment.departmentId);
+
+  return {
+    id: slice.id,
+    fullName: rosterMember?.fullName ?? slice.firstName,
+    firstName: slice.firstName,
+    initials: slice.initials,
+    email: rosterMember?.email ?? `${slice.id}@example.com`,
+    role: assignment.role,
+    roleLabel: getRoleLabel(assignment.role),
+    departmentId: assignment.departmentId,
+    departmentName,
+    unitIds: assignment.unitIds,
+    managedDepartmentId: assignment.managedDepartmentId,
+    accountStatus: rosterMember?.accountStatus ?? "active",
+    scopeSubtitle: buildScopeSubtitle(assignment),
+  };
+}
+
+function buildDemoPrivateSlice(
   memberId: DemoAccountId,
   firstName: string,
   initials: string,
   ownedItemIds: readonly string[]
-): DemoAccountState {
+): DemoAccountPrivateSlice {
   const member = MOCK_CAPTAIN_MEMBERS.find((m) => m.id === memberId);
-  const assignment = getMemberAssignment(memberId);
-  const departmentName = getDepartmentName(assignment.departmentId);
 
   return {
-    profile: {
-      id: memberId,
-      fullName: member?.fullName ?? firstName,
-      firstName,
-      initials,
-      email: member?.email ?? `${memberId}@example.com`,
-      role: assignment.role,
-      roleLabel: getRoleLabel(assignment.role),
-      departmentId: assignment.departmentId,
-      departmentName,
-      unitIds: assignment.unitIds,
-      managedUnitId: assignment.managedUnitId,
-      managedDepartmentId: assignment.managedDepartmentId,
-      scopeSubtitle: buildScopeSubtitle(memberId),
-    },
+    id: memberId,
+    firstName,
+    initials,
     savedAvatar: cloneAvatar(member?.avatar ?? MOCK_CURRENT_MEMBER.avatar),
     // Equal baseline demo coin balance across all roles (no captain coin privilege)
     coinBalance: MOCK_CURRENT_MEMBER.coinBalance,
@@ -196,18 +287,38 @@ function buildDemoAccount(
   };
 }
 
-function buildInitialAccounts(): Record<DemoAccountId, DemoAccountState> {
+function buildInitialAccounts(): Record<DemoAccountId, DemoAccountPrivateSlice> {
   return {
-    "member-lidya": buildDemoAccount(
+    "member-lidya": buildDemoPrivateSlice(
       "member-lidya",
       "Lidya",
       "LS",
       INITIAL_OWNED_SHOP_ITEM_IDS
     ),
-    "member-mert": buildDemoAccount("member-mert", "Mert", "MD", []),
-    "member-zeynep": buildDemoAccount("member-zeynep", "Zeynep", "ZT", []),
-    "member-ayse": buildDemoAccount("member-ayse", "Ayşe", "AM", []),
+    "member-mert": buildDemoPrivateSlice("member-mert", "Mert", "MD", []),
+    "member-zeynep": buildDemoPrivateSlice("member-zeynep", "Zeynep", "ZT", []),
+    "member-ayse": buildDemoPrivateSlice("member-ayse", "Ayşe", "AM", []),
   };
+}
+
+/**
+ * Explicitly seeded demonstration workshop visibility defaults ONLY for
+ * pre-existing synthetic demo accounts. New accounts and onboarding flows
+ * start as "unset" and are never publicly visible until explicitly opted in.
+ */
+function buildSeededDemoVisibilityMap(): Readonly<
+  Record<string, WorkshopVisibilityPreference>
+> {
+  const map: Record<string, WorkshopVisibilityPreference> = {};
+  for (const member of MOCK_ACTIVE_WORKSHOP_MEMBERS) {
+    map[member.id] = "visible";
+  }
+  for (const accountId of DEMO_ACCOUNT_ORDER) {
+    if (!map[accountId]) {
+      map[accountId] = "visible";
+    }
+  }
+  return map;
 }
 
 const INITIAL_ACCOUNTS = buildInitialAccounts();
@@ -215,7 +326,11 @@ const INITIAL_ACCOUNTS = buildInitialAccounts();
 const INITIAL_UNIFIED_STATE: UnifiedDemoState = {
   activeAccountId: "member-lidya",
   accounts: INITIAL_ACCOUNTS,
+  members: MOCK_CAPTAIN_MEMBERS,
   attendanceRecords: ENRICHED_MOCK_ATTENDANCE_RECORDS,
+  auditLogs: MOCK_AUDIT_LOGS,
+  visibilityByMemberId: buildSeededDemoVisibilityMap(),
+  correctionRequests: [],
 };
 
 const WORKSHOP_SLOTS_BY_MEMBER_ID = new Map(
@@ -223,6 +338,13 @@ const WORKSHOP_SLOTS_BY_MEMBER_ID = new Map(
 );
 
 const DEMO_TODAY_DATE = "2026-12-02";
+
+const EMPTY_PERSONAL_SUMMARY: PersonalAttendanceSummary = {
+  completedSessions: 0,
+  completedDurationMinutes: 0,
+  attendanceDayCount: 0,
+  unresolvedSessions: 0,
+};
 
 function formatClockTime(totalMinutesFromMidnight: number): string {
   const clamped = ((totalMinutesFromMidnight % 1440) + 1440) % 1440;
@@ -285,31 +407,80 @@ const MemberAvatarContext = createContext<MemberAvatarContextValue | null>(
 );
 
 /**
- * Unified root-level in-memory demo state provider across auth, onboarding,
- * member, and management routes.
+ * Unified root-level in-memory frontend prototype state provider.
  *
- * - Supports all 4 organizational roles (member, unit_captain, department_captain, team_captain).
- * - Maintains strictly isolated per-account avatar, coin wallet, and inventory.
- * - Enforces single-session attendance per person (multi-unit memberships never duplicate sessions or coins).
- * - Uses React state only (no localStorage or backend persistence); resets on full browser reload.
+ * - Supports the 3-role model (member, department_captain, team_captain).
+ * - Maintains a single canonical member roster synced across dependent views.
+ * - Fails closed in normal production builds (IS_DEMO_MODE === false): activeAccount
+ *   is null, management views receive zero privileges, and activeWorkshopMembers is empty.
+ * - Keeps per-account avatar, coins, inventory, notifications, and workshop visibility
+ *   strictly isolated.
+ * - NOTE: Client-side state is strictly a temporary prototype and NOT a security boundary.
  */
 export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UnifiedDemoState>(INITIAL_UNIFIED_STATE);
   const sessionSeqRef = useRef(1);
+  const mutationSeqRef = useRef(1);
 
-  const activeAccountState = state.accounts[state.activeAccountId];
-
-  const availableDemoAccounts = useMemo<readonly DemoAccountProfile[]>(
-    () => [
-      state.accounts["member-lidya"].profile,
-      state.accounts["member-mert"].profile,
-      state.accounts["member-zeynep"].profile,
-      state.accounts["member-ayse"].profile,
-    ],
-    [state.accounts]
+  const syncedMembers = useMemo<readonly CaptainMemberRecord[]>(
+    () =>
+      state.members.map((member) => {
+        const demoSlice = state.accounts[member.id as DemoAccountId];
+        if (demoSlice) {
+          return {
+            ...member,
+            avatar: demoSlice.savedAvatar,
+          };
+        }
+        return member;
+      }),
+    [state.accounts, state.members]
   );
 
+  const rosterById = useMemo(() => {
+    const map = new Map<string, CaptainMemberRecord>();
+    for (const member of syncedMembers) {
+      map.set(member.id, member);
+    }
+    return map;
+  }, [syncedMembers]);
+
+  const assignmentMap = useMemo(
+    () => buildMemberAssignmentMap(syncedMembers),
+    [syncedMembers]
+  );
+
+  const getCanonicalAssignment = useCallback(
+    (memberId: string): MemberOrganizationAssignment =>
+      assignmentMap.get(memberId) ?? getMemberAssignment(memberId),
+    [assignmentMap]
+  );
+
+  const activeAccountSlice = state.accounts[state.activeAccountId];
+
+  const activeAccount = useMemo<DemoAccountProfile | null>(() => {
+    if (!IS_DEMO_MODE) {
+      return null;
+    }
+    return deriveDemoProfile(
+      activeAccountSlice,
+      rosterById.get(activeAccountSlice.id)
+    );
+  }, [activeAccountSlice, rosterById]);
+
+  const availableDemoAccounts = useMemo<readonly DemoAccountProfile[]>(() => {
+    if (!IS_DEMO_MODE) {
+      return [];
+    }
+    return DEMO_ACCOUNT_ORDER.map((accountId) =>
+      deriveDemoProfile(state.accounts[accountId], rosterById.get(accountId))
+    );
+  }, [rosterById, state.accounts]);
+
   const selectDemoAccount = useCallback((accountId: DemoAccountId) => {
+    if (!IS_DEMO_MODE) {
+      return;
+    }
     setState((previous) => {
       if (
         previous.activeAccountId === accountId ||
@@ -325,6 +496,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveAvatar = useCallback((nextConfig: AvatarConfiguration) => {
+    if (!IS_DEMO_MODE) {
+      return;
+    }
     setState((previous) => {
       const accountId = previous.activeAccountId;
       const account = previous.accounts[accountId];
@@ -359,6 +533,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
 
   const completeOnboardingAvatar = useCallback(
     (nextConfig: AvatarConfiguration): boolean => {
+      if (!IS_DEMO_MODE) {
+        return false;
+      }
       const categories: AvatarCategory[] = [
         "hair",
         "top",
@@ -399,8 +576,11 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
 
   const equipItem = useCallback(
     (category: AvatarCategory, itemId: string): boolean => {
+      if (!IS_DEMO_MODE) {
+        return false;
+      }
       const item = getAvatarItemById(category, itemId);
-      if (!item || !canEquipItem(item, activeAccountState.ownedItemIds)) {
+      if (!item || !canEquipItem(item, activeAccountSlice.ownedItemIds)) {
         return false;
       }
 
@@ -431,25 +611,28 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
 
       return true;
     },
-    [activeAccountState.ownedItemIds]
+    [activeAccountSlice.ownedItemIds]
   );
 
   const purchaseItem = useCallback(
     (itemId: string): PurchaseOutcome => {
+      if (!IS_DEMO_MODE) {
+        return { ok: false, reason: "invalid_item" };
+      }
       const item = getShopItemById(itemId);
       if (!item || !Number.isFinite(item.price) || item.price < 0) {
         return { ok: false, reason: "invalid_item" };
       }
 
-      if (activeAccountState.ownedItemIds.includes(item.id)) {
+      if (activeAccountSlice.ownedItemIds.includes(item.id)) {
         return { ok: false, reason: "already_owned" };
       }
 
-      if (activeAccountState.coinBalance < item.price) {
+      if (activeAccountSlice.coinBalance < item.price) {
         return { ok: false, reason: "insufficient_balance" };
       }
 
-      const nextBalance = activeAccountState.coinBalance - item.price;
+      const nextBalance = activeAccountSlice.coinBalance - item.price;
 
       setState((previous) => {
         const accountId = previous.activeAccountId;
@@ -480,52 +663,82 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
         remainingBalance: nextBalance,
       };
     },
-    [activeAccountState.coinBalance, activeAccountState.ownedItemIds]
+    [activeAccountSlice.coinBalance, activeAccountSlice.ownedItemIds]
   );
 
-  /**
-   * Attendance records enriched with live avatars for all 4 demo accounts.
-   */
+  const workshopVisibility: WorkshopVisibilityPreference = activeAccount
+    ? (state.visibilityByMemberId[activeAccount.id] ?? "unset")
+    : "unset";
+
+  const setOwnWorkshopVisibility = useCallback(
+    (preference: Exclude<WorkshopVisibilityPreference, "unset">) => {
+      if (!IS_DEMO_MODE) {
+        return;
+      }
+      setState((previous) => ({
+        ...previous,
+        visibilityByMemberId: {
+          ...previous.visibilityByMemberId,
+          [previous.activeAccountId]: preference,
+        },
+      }));
+    },
+    []
+  );
+
   const syncedAttendanceRecords = useMemo<readonly EnrichedAttendanceRecord[]>(
-    () =>
-      state.attendanceRecords.map((record) => {
-        const demoSlice =
-          state.accounts[record.memberId as DemoAccountId];
-        if (demoSlice) {
+    () => {
+      if (!IS_DEMO_MODE) {
+        return [];
+      }
+      return state.attendanceRecords.map((record) => {
+        const rosterMember = rosterById.get(record.memberId);
+        if (rosterMember) {
           return {
             ...record,
-            memberAvatar: demoSlice.savedAvatar,
+            memberFullName: rosterMember.fullName,
+            memberAvatar: rosterMember.avatar,
           };
         }
         return record;
-      }),
-    [state.accounts, state.attendanceRecords]
+      });
+    },
+    [rosterById, state.attendanceRecords]
   );
 
-  const currentActiveSession = useMemo<EnrichedAttendanceRecord | null>(
-    () =>
+  const currentActiveSession = useMemo<EnrichedAttendanceRecord | null>(() => {
+    if (!activeAccount) {
+      return null;
+    }
+    return (
       syncedAttendanceRecords.find(
         (record) =>
-          record.memberId === state.activeAccountId &&
-          record.status === "active"
-      ) ?? null,
-    [state.activeAccountId, syncedAttendanceRecords]
-  );
+          record.memberId === activeAccount.id && record.status === "active"
+      ) ?? null
+    );
+  }, [activeAccount, syncedAttendanceRecords]);
 
   const isCurrentUserCheckedIn = currentActiveSession !== null;
 
-  const personalAttendanceSummary = useMemo<PersonalAttendanceSummary>(
-    () => computePersonalSummary(state.activeAccountId, syncedAttendanceRecords),
-    [state.activeAccountId, syncedAttendanceRecords]
-  );
+  const personalAttendanceSummary = useMemo<PersonalAttendanceSummary>(() => {
+    if (!activeAccount) {
+      return EMPTY_PERSONAL_SUMMARY;
+    }
+    return computePersonalSummary(activeAccount.id, syncedAttendanceRecords);
+  }, [activeAccount, syncedAttendanceRecords]);
 
   /**
    * Public live workshop participants derived strictly from active sessions:
+   * - Returns empty list when unauthenticated (!IS_DEMO_MODE / no activeAccount).
+   * - Includes ONLY active accounts with explicit workshopVisibility === "visible".
    * - Deduplicated by memberId (multi-unit members appear exactly once).
-   * - Public fields ONLY: id, displayName, departmentName, role, avatar, position.
-   * - Zero unit memberships, timestamps, coin balances, or seniority labels.
+   * - Uses live canonical roster for department name & captain role shield.
    */
   const activeWorkshopMembers = useMemo<readonly ActiveWorkshopMember[]>(() => {
+    if (!activeAccount) {
+      return [];
+    }
+
     const seen = new Set<string>();
     const active: ActiveWorkshopMember[] = [];
     let dynamicSlotOffset = 0;
@@ -536,7 +749,18 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       }
       seen.add(record.memberId);
 
-      const assignment = getMemberAssignment(record.memberId);
+      const member = rosterById.get(record.memberId);
+      if (member && member.accountStatus !== "active") {
+        continue;
+      }
+
+      const visibility =
+        state.visibilityByMemberId[record.memberId] ?? "unset";
+      if (visibility !== "visible") {
+        continue;
+      }
+
+      const assignment = getCanonicalAssignment(record.memberId);
       const presetPosition = WORKSHOP_SLOTS_BY_MEMBER_ID.get(record.memberId);
       const fallbackPosition =
         presetPosition ??
@@ -555,10 +779,23 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     }
 
     return active;
-  }, [syncedAttendanceRecords]);
+  }, [
+    activeAccount,
+    getCanonicalAssignment,
+    rosterById,
+    state.visibilityByMemberId,
+    syncedAttendanceRecords,
+  ]);
 
   const performDemoCheckIn = useCallback((): DemoAttendanceActionResult => {
-    const accountId = state.activeAccountId;
+    if (
+      !IS_DEMO_MODE ||
+      !activeAccount ||
+      activeAccount.accountStatus !== "active"
+    ) {
+      return { ok: false, action: "check_in" };
+    }
+    const accountId = activeAccount.id;
     const alreadyActive = state.attendanceRecords.some(
       (record) => record.memberId === accountId && record.status === "active"
     );
@@ -601,10 +838,17 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     });
 
     return { ok: true, action: "check_in", record: newRecord };
-  }, [state.activeAccountId, state.attendanceRecords]);
+  }, [activeAccount, state.attendanceRecords]);
 
   const performDemoCheckOut = useCallback((): DemoAttendanceActionResult => {
-    const accountId = state.activeAccountId;
+    if (
+      !IS_DEMO_MODE ||
+      !activeAccount ||
+      activeAccount.accountStatus !== "active"
+    ) {
+      return { ok: false, action: "check_out" };
+    }
+    const accountId = activeAccount.id;
     const activeRecord = state.attendanceRecords.find(
       (record) => record.memberId === accountId && record.status === "active"
     );
@@ -649,18 +893,240 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     });
 
     return { ok: true, action: "check_out", record: completedRecord };
-  }, [state.activeAccountId, state.attendanceRecords]);
+  }, [activeAccount, state.attendanceRecords]);
 
-  const visibleNotifications = useMemo<readonly DemoNotification[]>(
-    () =>
-      activeAccountState.notifications.filter(
-        (item) => activeAccountState.notificationPreferences[item.category]
-      ),
-    [
-      activeAccountState.notificationPreferences,
-      activeAccountState.notifications,
-    ]
+  // Scoped canonical roster & guarded mutations
+  const authorizedRoster = useMemo<readonly CaptainMemberRecord[]>(() => {
+    const viewer = resolveEffectiveCaptainViewer(activeAccount);
+    if (!viewer) {
+      return [];
+    }
+    return syncedMembers.filter((member) =>
+      canViewMemberInRoster(viewer, memberRecordToAssignment(member))
+    );
+  }, [activeAccount, syncedMembers]);
+
+  // Manageable ordinary-member roster exclusively for department_captain (/department)
+  const departmentManageableRoster = useMemo<readonly CaptainMemberRecord[]>(
+    () => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer) {
+        return [];
+      }
+      return syncedMembers
+        .filter((member) =>
+          canViewDepartmentManageableMember(
+            viewer,
+            memberRecordToAssignment(member)
+          )
+        )
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr-TR"));
+    },
+    [activeAccount, syncedMembers]
   );
+
+  const addRosterMember = useCallback(
+    (
+      input: CreateRosterMemberInput
+    ): RosterMutationOutcome<CaptainMemberRecord> => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = addMemberToRoster({
+        roster: state.members,
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok || !result.createdMember) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+      const createdId = result.createdMember.id;
+      const auditEntry = result.auditEntry;
+
+      setState((previous) => ({
+        ...previous,
+        members: [result.createdMember as CaptainMemberRecord, ...previous.members],
+        // New accounts start as "unset" until they explicitly choose during onboarding
+        visibilityByMemberId: {
+          ...previous.visibilityByMemberId,
+          [createdId]: "unset",
+        },
+        auditLogs: auditEntry
+          ? [auditEntry, ...previous.auditLogs]
+          : previous.auditLogs,
+      }));
+
+      return { ok: true, data: result.createdMember };
+    },
+    [activeAccount, state.members]
+  );
+
+  const updateRosterMemberRole = useCallback(
+    (targetMemberId: string, nextRole: MemberRole): RosterMutationOutcome => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = updateMemberRoleInRoster({
+        roster: state.members,
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        targetMemberId,
+        nextRole,
+        nextSequence: seq,
+      });
+
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      if (result.auditEntry) {
+        mutationSeqRef.current += 1;
+      }
+
+      setState((previous) => ({
+        ...previous,
+        members: result.nextRoster,
+        auditLogs: result.auditEntry
+          ? [result.auditEntry, ...previous.auditLogs]
+          : previous.auditLogs,
+      }));
+
+      return { ok: true };
+    },
+    [activeAccount, state.members]
+  );
+
+  const updateRosterMemberUnits = useCallback(
+    (
+      targetMemberId: string,
+      input: UpdateMemberUnitsInput
+    ): RosterMutationOutcome => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = updateMemberUnitsInRoster({
+        roster: state.members,
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        targetMemberId,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+
+      setState((previous) => ({
+        ...previous,
+        members: result.nextRoster,
+        auditLogs: result.auditEntry
+          ? [result.auditEntry, ...previous.auditLogs]
+          : previous.auditLogs,
+      }));
+
+      return { ok: true };
+    },
+    [activeAccount, state.members]
+  );
+
+  const updateRosterMemberStatus = useCallback(
+    (
+      targetMemberId: string,
+      input: UpdateMemberStatusInput
+    ): RosterMutationOutcome => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = updateMemberStatusInRoster({
+        roster: state.members,
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        targetMemberId,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+
+      setState((previous) => ({
+        ...previous,
+        members: result.nextRoster,
+        auditLogs: result.auditEntry
+          ? [result.auditEntry, ...previous.auditLogs]
+          : previous.auditLogs,
+      }));
+
+      return { ok: true };
+    },
+    [activeAccount, state.members]
+  );
+
+  const scopedAuditLogs = useMemo<readonly AuditLogRecord[]>(() => {
+    const viewer = resolveEffectiveCaptainViewer(activeAccount);
+    if (!viewer || viewer.role !== "team_captain") {
+      return [];
+    }
+    return state.auditLogs;
+  }, [activeAccount, state.auditLogs]);
+
+  const ownCorrectionRequests = useMemo<readonly AttendanceCorrectionRequest[]>(
+    () => {
+      if (!activeAccount) {
+        return [];
+      }
+      return state.correctionRequests.filter(
+        (req) => req.memberId === activeAccount.id
+      );
+    },
+    [activeAccount, state.correctionRequests]
+  );
+
+  const teamCorrectionRequests = useMemo<
+    readonly AttendanceCorrectionRequest[]
+  >(() => {
+    const viewer = resolveEffectiveCaptainViewer(activeAccount);
+    if (!viewer || viewer.role !== "team_captain") {
+      return [];
+    }
+    return state.correctionRequests;
+  }, [activeAccount, state.correctionRequests]);
+
+  const visibleNotifications = useMemo<readonly DemoNotification[]>(() => {
+    if (!activeAccount) {
+      return [];
+    }
+    return activeAccountSlice.notifications.filter(
+      (item) => activeAccountSlice.notificationPreferences[item.category]
+    );
+  }, [
+    activeAccount,
+    activeAccountSlice.notificationPreferences,
+    activeAccountSlice.notifications,
+  ]);
 
   const unreadNotificationCount = useMemo(
     () => visibleNotifications.filter((item) => !item.read).length,
@@ -669,6 +1135,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
 
   const toggleNotificationPreference = useCallback(
     (id: NotificationPreferenceId) => {
+      if (!IS_DEMO_MODE) {
+        return;
+      }
       setState((previous) => {
         const accountId = previous.activeAccountId;
         const account = previous.accounts[accountId];
@@ -691,6 +1160,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   );
 
   const markNotificationAsRead = useCallback((notificationId: string) => {
+    if (!IS_DEMO_MODE) {
+      return;
+    }
     setState((previous) => {
       const accountId = previous.activeAccountId;
       const account = previous.accounts[accountId];
@@ -710,6 +1182,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const markAllNotificationsAsRead = useCallback(() => {
+    if (!IS_DEMO_MODE) {
+      return;
+    }
     setState((previous) => {
       const accountId = previous.activeAccountId;
       const account = previous.accounts[accountId];
@@ -731,16 +1206,20 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<MemberAvatarContextValue>(
     () => ({
-      activeAccount: activeAccountState.profile,
+      activeAccount,
       availableDemoAccounts,
       selectDemoAccount,
-      savedAvatar: activeAccountState.savedAvatar,
-      coinBalance: activeAccountState.coinBalance,
-      ownedItemIds: activeAccountState.ownedItemIds,
+      savedAvatar: activeAccount
+        ? activeAccountSlice.savedAvatar
+        : DEFAULT_AVATAR_CONFIG,
+      coinBalance: activeAccount ? activeAccountSlice.coinBalance : 0,
+      ownedItemIds: activeAccount ? activeAccountSlice.ownedItemIds : [],
       saveAvatar,
       completeOnboardingAvatar,
       equipItem,
       purchaseItem,
+      workshopVisibility,
+      setOwnWorkshopVisibility,
       attendanceRecords: syncedAttendanceRecords,
       activeWorkshopMembers,
       isCurrentUserCheckedIn,
@@ -748,37 +1227,61 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       personalAttendanceSummary,
       performDemoCheckIn,
       performDemoCheckOut,
+      authorizedRoster,
+      departmentManageableRoster,
+      getCanonicalAssignment,
+      addRosterMember,
+      updateRosterMemberRole,
+      updateRosterMemberUnits,
+      updateRosterMemberStatus,
+      auditLogs: scopedAuditLogs,
+      ownCorrectionRequests,
+      teamCorrectionRequests,
       notifications: visibleNotifications,
       unreadNotificationCount,
-      notificationPreferences: activeAccountState.notificationPreferences,
+      notificationPreferences: activeAccount
+        ? activeAccountSlice.notificationPreferences
+        : INITIAL_NOTIFICATION_PREFERENCES,
       toggleNotificationPreference,
       markNotificationAsRead,
       markAllNotificationsAsRead,
     }),
     [
-      activeAccountState.coinBalance,
-      activeAccountState.notificationPreferences,
-      activeAccountState.ownedItemIds,
-      activeAccountState.profile,
-      activeAccountState.savedAvatar,
+      activeAccount,
+      activeAccountSlice.coinBalance,
+      activeAccountSlice.notificationPreferences,
+      activeAccountSlice.ownedItemIds,
+      activeAccountSlice.savedAvatar,
       activeWorkshopMembers,
+      addRosterMember,
+      authorizedRoster,
       availableDemoAccounts,
       completeOnboardingAvatar,
       currentActiveSession,
+      departmentManageableRoster,
       equipItem,
+      getCanonicalAssignment,
       isCurrentUserCheckedIn,
       markAllNotificationsAsRead,
       markNotificationAsRead,
+      ownCorrectionRequests,
       performDemoCheckIn,
       performDemoCheckOut,
       personalAttendanceSummary,
       purchaseItem,
       saveAvatar,
+      scopedAuditLogs,
       selectDemoAccount,
+      setOwnWorkshopVisibility,
       syncedAttendanceRecords,
+      teamCorrectionRequests,
       toggleNotificationPreference,
       unreadNotificationCount,
+      updateRosterMemberRole,
+      updateRosterMemberStatus,
+      updateRosterMemberUnits,
       visibleNotifications,
+      workshopVisibility,
     ]
   );
 
@@ -789,49 +1292,50 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const FAIL_CLOSED_FALLBACK: MemberAvatarContextValue = {
+  activeAccount: null,
+  availableDemoAccounts: [],
+  selectDemoAccount: () => {},
+  savedAvatar: DEFAULT_AVATAR_CONFIG,
+  coinBalance: 0,
+  ownedItemIds: [],
+  saveAvatar: () => {},
+  completeOnboardingAvatar: () => false,
+  equipItem: () => false,
+  purchaseItem: () => ({ ok: false, reason: "invalid_item" }),
+  workshopVisibility: "unset",
+  setOwnWorkshopVisibility: () => {},
+  attendanceRecords: [],
+  activeWorkshopMembers: [],
+  isCurrentUserCheckedIn: false,
+  currentActiveSession: null,
+  personalAttendanceSummary: EMPTY_PERSONAL_SUMMARY,
+  performDemoCheckIn: () => ({ ok: false, action: "check_in" }),
+  performDemoCheckOut: () => ({ ok: false, action: "check_out" }),
+  authorizedRoster: [],
+  departmentManageableRoster: [],
+  getCanonicalAssignment: getMemberAssignment,
+  addRosterMember: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  updateRosterMemberRole: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  updateRosterMemberUnits: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  updateRosterMemberStatus: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  auditLogs: [],
+  ownCorrectionRequests: [],
+  teamCorrectionRequests: [],
+  notifications: [],
+  unreadNotificationCount: 0,
+  notificationPreferences: INITIAL_NOTIFICATION_PREFERENCES,
+  toggleNotificationPreference: () => {},
+  markNotificationAsRead: () => {},
+  markAllNotificationsAsRead: () => {},
+};
+
+/**
+ * Returns the unified frontend prototype context.
+ * Outside the provider, fails closed with null activeAccount, zero privileges,
+ * and empty workshop/roster/audit datasets.
+ */
 export function useMemberAvatar(): MemberAvatarContextValue {
   const context = useContext(MemberAvatarContext);
-
-  if (!context) {
-    const fallbackAccount = INITIAL_ACCOUNTS["member-lidya"];
-    const fallbackNotifications = fallbackAccount.notifications.filter(
-      (item) => fallbackAccount.notificationPreferences[item.category]
-    );
-    return {
-      activeAccount: fallbackAccount.profile,
-      availableDemoAccounts: [
-        INITIAL_ACCOUNTS["member-lidya"].profile,
-        INITIAL_ACCOUNTS["member-mert"].profile,
-        INITIAL_ACCOUNTS["member-zeynep"].profile,
-        INITIAL_ACCOUNTS["member-ayse"].profile,
-      ],
-      selectDemoAccount: () => {},
-      savedAvatar: fallbackAccount.savedAvatar,
-      coinBalance: fallbackAccount.coinBalance,
-      ownedItemIds: fallbackAccount.ownedItemIds,
-      saveAvatar: () => {},
-      completeOnboardingAvatar: () => false,
-      equipItem: () => false,
-      purchaseItem: () => ({ ok: false, reason: "invalid_item" }),
-      attendanceRecords: ENRICHED_MOCK_ATTENDANCE_RECORDS,
-      activeWorkshopMembers: MOCK_ACTIVE_WORKSHOP_MEMBERS,
-      isCurrentUserCheckedIn: true,
-      currentActiveSession: null,
-      personalAttendanceSummary: computePersonalSummary(
-        "member-lidya",
-        ENRICHED_MOCK_ATTENDANCE_RECORDS
-      ),
-      performDemoCheckIn: () => ({ ok: false, action: "check_in" }),
-      performDemoCheckOut: () => ({ ok: false, action: "check_out" }),
-      notifications: fallbackNotifications,
-      unreadNotificationCount: fallbackNotifications.filter((n) => !n.read)
-        .length,
-      notificationPreferences: fallbackAccount.notificationPreferences,
-      toggleNotificationPreference: () => {},
-      markNotificationAsRead: () => {},
-      markAllNotificationsAsRead: () => {},
-    };
-  }
-
-  return context;
+  return context ?? FAIL_CLOSED_FALLBACK;
 }

@@ -19,16 +19,17 @@ import {
 } from "@/src/features/captain/reports/utils/report-calculations";
 import {
   ATTENDANCE_NON_EVALUATIVE_NOTE,
+  DEPARTMENT_WEEKLY_ATTENDANCE_WINDOW_WEEKS,
   MULTI_UNIT_DEDUPLICATION_NOTE,
   PROVISIONAL_DAY_CALCULATION_NOTE,
-  UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS,
+  type MemberAssignmentLookup,
 } from "@/src/features/organization/utils/access-scope";
 
 interface WeeklyReportsPanelProps {
   scopeLabel: string;
   authorizedTotalMembers: number;
   authorizedRecords: readonly EnrichedAttendanceRecord[];
-  isUnitCaptain: boolean;
+  lookupAssignment?: MemberAssignmentLookup;
 }
 
 function DayStatusIndicator({
@@ -78,7 +79,7 @@ export function WeeklyReportsPanel({
   scopeLabel,
   authorizedTotalMembers,
   authorizedRecords,
-  isUnitCaptain,
+  lookupAssignment,
 }: WeeklyReportsPanelProps) {
   const [selectedWeekKey, setSelectedWeekKey] = useState<string>(
     ROLLING_WEEK_WINDOWS[0].weekKey
@@ -95,8 +96,15 @@ export function WeeklyReportsPanel({
         scopeLabel,
         totalMembers: authorizedTotalMembers,
         authorizedRecords,
+        lookupAssignment,
       }),
-    [authorizedRecords, authorizedTotalMembers, scopeLabel, selectedWindow]
+    [
+      authorizedRecords,
+      authorizedTotalMembers,
+      lookupAssignment,
+      scopeLabel,
+      selectedWindow,
+    ]
   );
 
   return (
@@ -131,9 +139,8 @@ export function WeeklyReportsPanel({
         </div>
 
         <span className="text-xs text-muted-foreground">
-          {isUnitCaptain
-            ? `Geçici erişim penceresi: Son ${UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS} hafta · ${weeklyReport.timezoneLabel}`
-            : `Haftalık gün bazlı özet · ${scopeLabel} · ${weeklyReport.timezoneLabel}`}
+          Son {DEPARTMENT_WEEKLY_ATTENDANCE_WINDOW_WEEKS} hafta · {scopeLabel} ·{" "}
+          {weeklyReport.timezoneLabel}
         </span>
       </div>
 
@@ -351,14 +358,6 @@ export function WeeklyReportsPanel({
             <p>{PROVISIONAL_DAY_CALCULATION_NOTE}</p>
             {weeklyReport.hasMultiUnitOverlap && (
               <p>{MULTI_UNIT_DEDUPLICATION_NOTE}</p>
-            )}
-            {isUnitCaptain && (
-              <p>
-                Birim kaptanı görünümünde yalnızca sorumlu olduğunuz birimdeki
-                üyelerin haftalık gün bazlı özetleri gösterilir; bireysel
-                süreler, giriş/çıkış saatleri ve aylık PDF arşivi bu rolde
-                kapalıdır.
-              </p>
             )}
           </div>
         </div>

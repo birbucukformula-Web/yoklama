@@ -19,7 +19,6 @@ import { canModifyMemberOrganization } from "@/src/features/organization/utils/a
 
 const ASSIGNABLE_ROLES: readonly { value: MemberRole; label: string }[] = [
   { value: "member", label: "Üye" },
-  { value: "unit_captain", label: "Birim Kaptanı" },
   { value: "department_captain", label: "Departman Kaptanı" },
 ];
 
@@ -122,7 +121,6 @@ export function MemberTable({
                     departmentId: member.departmentId,
                     unitIds: member.unitIds,
                     role: member.role,
-                    managedUnitId: member.managedUnitId,
                     managedDepartmentId: member.managedDepartmentId,
                   });
 
@@ -213,7 +211,6 @@ export function MemberTable({
                 departmentId: member.departmentId,
                 unitIds: member.unitIds,
                 role: member.role,
-                managedUnitId: member.managedUnitId,
                 managedDepartmentId: member.managedDepartmentId,
               });
 

@@ -427,13 +427,12 @@ const LEGACY_SEPTEMBER_2026_ARCHIVE: ArchivedMonthlyReport = Object.freeze({
 
 /**
  * Immutable historical archive snapshots.
- * - Day-based snapshots ("day_based_v2") are viewable & downloadable as A4 PDFs within authorized scope.
- * - Full-team snapshots (scopeType: "team") are restricted strictly to team_captain.
- * - Department snapshots (scopeType: "department") are accessible to the responsible
- *   department_captain and team_captain only.
- * - Legacy duration-based snapshots ("legacy_duration_v1") are preserved untouched without silent
- *   modification and restricted from standard viewing/export.
- * - Unit captains have no monthly PDF archive access.
+ * - Day-based snapshots ("day_based_v2") are viewable & downloadable as A4 PDFs
+ *   strictly by team_captain.
+ * - Historical department snapshots are preserved untouched and accessible only
+ *   to team_captain (department_captain and member accounts have no archive access).
+ * - Legacy duration-based snapshots ("legacy_duration_v1") are preserved untouched
+ *   without silent modification and restricted from standard viewing/export.
  */
 export const MOCK_ARCHIVED_REPORTS: readonly ArchivedMonthlyReport[] = Object.freeze([
   createImmutableDayBasedArchivedReport({

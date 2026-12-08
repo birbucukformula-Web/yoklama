@@ -4,18 +4,22 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
-import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import {
   AppSidebar,
   type AppShellVariant,
 } from "@/src/components/layout/app-sidebar";
 import {
+  departmentWorkspaceNavItem,
   isNavItemActive,
   mobileCaptainNavigation,
   mobileMemberNavigation,
 } from "@/src/config/navigation";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
-import { canAccessCaptainRoute } from "@/src/features/organization/utils/access-scope";
+import {
+  canAccessCaptainRoute,
+  canAccessDepartmentRoute,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
 interface MobileNavigationProps {
   variant: AppShellVariant;
@@ -30,14 +34,21 @@ export function MobileNavigation({
 }: MobileNavigationProps) {
   const pathname = usePathname();
   const { activeAccount } = useMemberAvatar();
+  const effectiveCaptainViewer = resolveEffectiveCaptainViewer(activeAccount);
+  const canAccessDepartment = canAccessDepartmentRoute(effectiveCaptainViewer);
+  const memberBottomItems = canAccessDepartment
+    ? [
+        ...mobileMemberNavigation.slice(0, -1),
+        departmentWorkspaceNavItem,
+        mobileMemberNavigation[mobileMemberNavigation.length - 1],
+      ]
+    : mobileMemberNavigation;
   const bottomItems =
     variant === "captain"
-      ? IS_DEMO_MODE
-        ? mobileCaptainNavigation.filter((item) =>
-            canAccessCaptainRoute(activeAccount, item.href)
-          )
-        : mobileCaptainNavigation
-      : mobileMemberNavigation;
+      ? mobileCaptainNavigation.filter((item) =>
+          canAccessCaptainRoute(effectiveCaptainViewer, item.href)
+        )
+      : memberBottomItems;
 
   useEffect(() => {
     if (!open) return;
@@ -90,7 +101,9 @@ export function MobileNavigation({
               ? "grid-cols-2"
               : bottomItems.length === 3
                 ? "grid-cols-3"
-                : "grid-cols-4"
+                : bottomItems.length === 5
+                  ? "grid-cols-5"
+                  : "grid-cols-4"
           )}
         >
           {bottomItems.map((item) => {
@@ -103,7 +116,7 @@ export function MobileNavigation({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors",
+                  "flex min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium transition-colors min-[375px]:px-1 min-[375px]:text-[11px]",
                   active
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground"

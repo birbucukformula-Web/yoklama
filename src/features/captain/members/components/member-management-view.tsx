@@ -6,12 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEFAULT_AVATAR_CONFIG } from "@/src/features/avatar/data/starter-items";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { MemberFilters } from "@/src/features/captain/members/components/member-filters";
 import { MemberSearch } from "@/src/features/captain/members/components/member-search";
 import { MemberTable } from "@/src/features/captain/members/components/member-table";
-import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
 import type {
   CaptainMemberRecord,
   MemberRole,
@@ -24,8 +22,6 @@ import {
   getUnitsByDepartment,
 } from "@/src/features/organization/data/mock-organization";
 import {
-  canModifyMemberOrganization,
-  canViewMemberInRoster,
   getAuthorizedDepartments,
   getAuthorizedScopeLabel,
   getAuthorizedUnits,
@@ -33,16 +29,18 @@ import {
   resolveEffectiveCaptainViewer,
 } from "@/src/features/organization/utils/access-scope";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function MemberManagementView() {
-  const { activeAccount } = useMemberAvatar();
+  const {
+    activeAccount,
+    authorizedRoster,
+    addRosterMember,
+    updateRosterMemberRole,
+    updateRosterMemberStatus,
+  } = useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
   const capabilities = getCaptainCapabilities(viewer);
   const scopeLabel = getAuthorizedScopeLabel(viewer);
 
-  const [members, setMembers] =
-    useState<CaptainMemberRecord[]>(MOCK_CAPTAIN_MEMBERS);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<MemberRoleFilter>("all");
   const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>("all");
@@ -58,17 +56,23 @@ export function MemberManagementView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [previewFeedback, setPreviewFeedback] = useState<string | null>(null);
 
+  // Reason + confirmation state for account status changes
+  const [pendingStatusTarget, setPendingStatusTarget] =
+    useState<CaptainMemberRecord | null>(null);
+  const [statusReason, setStatusReason] = useState("");
+  const [isSecurityDeactivation, setIsSecurityDeactivation] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
   const authorizedDepartments = useMemo(
     () => getAuthorizedDepartments(viewer),
     [viewer]
   );
 
-  const effectiveDepartmentId =
-    viewer.role === "team_captain"
-      ? authorizedDepartments.some((d) => d.id === departmentFilter)
-        ? departmentFilter
-        : "all"
-      : viewer.managedDepartmentId ?? viewer.departmentId;
+  const effectiveDepartmentId = authorizedDepartments.some(
+    (d) => d.id === departmentFilter
+  )
+    ? departmentFilter
+    : "all";
 
   const authorizedUnits = useMemo(
     () => getAuthorizedUnits(viewer, effectiveDepartmentId),
@@ -76,37 +80,20 @@ export function MemberManagementView() {
   );
 
   const effectiveUnitId =
-    viewer.role === "unit_captain"
-      ? viewer.managedUnitId ?? "all"
-      : unitFilter === "unassigned" ||
-          authorizedUnits.some((u) => u.id === unitFilter)
-        ? unitFilter
-        : "all";
-
-  const scopedMembers = useMemo(
-    () =>
-      members.filter((member) =>
-        canViewMemberInRoster(viewer, {
-          memberId: member.id,
-          departmentId: member.departmentId,
-          unitIds: member.unitIds,
-          role: member.role,
-          managedUnitId: member.managedUnitId,
-          managedDepartmentId: member.managedDepartmentId,
-        })
-      ),
-    [members, viewer]
-  );
+    unitFilter === "unassigned" ||
+    authorizedUnits.some((u) => u.id === unitFilter)
+      ? unitFilter
+      : "all";
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase("tr-TR");
   const hasActiveFilters =
     normalizedQuery.length > 0 ||
     roleFilter !== "all" ||
     statusFilter !== "all" ||
-    (viewer.role === "team_captain" && effectiveDepartmentId !== "all") ||
-    (viewer.role !== "unit_captain" && effectiveUnitId !== "all");
+    effectiveDepartmentId !== "all" ||
+    effectiveUnitId !== "all";
 
-  const filteredMembers = scopedMembers.filter((member) => {
+  const filteredMembers = authorizedRoster.filter((member) => {
     if (
       effectiveDepartmentId !== "all" &&
       member.departmentId !== effectiveDepartmentId
@@ -134,6 +121,10 @@ export function MemberManagementView() {
     return matchesSearch && matchesRole && matchesStatus;
   });
 
+  if (!viewer || !capabilities.canAccessManagementPanel) {
+    return null;
+  }
+
   function handleResetFilters() {
     setSearchQuery("");
     setRoleFilter("all");
@@ -143,73 +134,56 @@ export function MemberManagementView() {
   }
 
   function handleChangeRole(memberId: string, nextRole: MemberRole) {
-    if (!capabilities.canManageOrganization) return;
+    const target = authorizedRoster.find((member) => member.id === memberId);
+    const outcome = updateRosterMemberRole(memberId, nextRole);
 
-    const target = members.find((member) => member.id === memberId);
-    if (!target) return;
-
-    const allowed = canModifyMemberOrganization(viewer, {
-      memberId: target.id,
-      departmentId: target.departmentId,
-      unitIds: target.unitIds,
-      role: target.role,
-      managedUnitId: target.managedUnitId,
-      managedDepartmentId: target.managedDepartmentId,
-    });
-    if (!allowed || nextRole === "team_captain") {
+    if (!outcome.ok) {
+      setPreviewFeedback(outcome.error ?? "Rol güncellenemedi.");
       return;
     }
 
-    setMembers((previous) =>
-      previous.map((member) =>
-        member.id === memberId
-          ? {
-              ...member,
-              role: nextRole,
-              managedUnitId:
-                nextRole === "unit_captain" ? (member.unitIds[0] ?? null) : null,
-              managedDepartmentId:
-                nextRole === "department_captain" ? member.departmentId : null,
-            }
-          : member
-      )
-    );
-
-    setPreviewFeedback(
-      `${target.fullName} için geçici rol önizlemesi "${getRoleLabel(nextRole)}" olarak güncellendi. Değişiklikler kalıcı değildir.`
-    );
+    if (target) {
+      setPreviewFeedback(
+        `${target.fullName} için rol "${getRoleLabel(nextRole)}" olarak güncellendi ve ortak demo durumuna işlendi.`
+      );
+    }
   }
 
-  function handleToggleStatus(memberId: string) {
-    if (!capabilities.canManageOrganization) return;
-
-    const target = members.find((member) => member.id === memberId);
+  function handleRequestToggleStatus(memberId: string) {
+    const target = authorizedRoster.find((member) => member.id === memberId);
     if (!target) return;
+    setPendingStatusTarget(target);
+    setStatusReason("");
+    setIsSecurityDeactivation(false);
+    setStatusError(null);
+  }
 
-    const allowed = canModifyMemberOrganization(viewer, {
-      memberId: target.id,
-      departmentId: target.departmentId,
-      unitIds: target.unitIds,
-      role: target.role,
-      managedUnitId: target.managedUnitId,
-      managedDepartmentId: target.managedDepartmentId,
-    });
-    if (!allowed) return;
+  function handleConfirmStatusChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pendingStatusTarget) return;
 
     const nextStatus =
-      target.accountStatus === "active" ? "inactive" : "active";
+      pendingStatusTarget.accountStatus === "active" ? "inactive" : "active";
 
-    setMembers((previous) =>
-      previous.map((member) =>
-        member.id === memberId
-          ? { ...member, accountStatus: nextStatus }
-          : member
-      )
-    );
+    const outcome = updateRosterMemberStatus(pendingStatusTarget.id, {
+      nextStatus,
+      reason: statusReason,
+      isSecurityDeactivation:
+        nextStatus === "inactive" ? isSecurityDeactivation : false,
+    });
+
+    if (!outcome.ok) {
+      setStatusError(outcome.error ?? "Durum güncellenemedi.");
+      return;
+    }
 
     setPreviewFeedback(
-      `${target.fullName} için geçici hesap durumu "${nextStatus === "active" ? "Aktif" : "Pasif"}" olarak güncellendi. Değişiklikler kalıcı değildir.`
+      `${pendingStatusTarget.fullName} için hesap durumu "${nextStatus === "active" ? "Aktif" : "Pasif"}" olarak güncellendi ve işlem loguna kaydedildi (geçici demo önizlemesi).`
     );
+    setPendingStatusTarget(null);
+    setStatusReason("");
+    setIsSecurityDeactivation(false);
+    setStatusError(null);
   }
 
   function handleToggleNewUnit(unitId: string) {
@@ -222,48 +196,21 @@ export function MemberManagementView() {
 
   function handleCreatePreviewMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!capabilities.canManageOrganization) return;
     setFormError(null);
 
-    const trimmedName = newFullName.trim();
-    const trimmedEmail = newEmail.trim().toLowerCase();
-
-    if (!trimmedName) {
-      setFormError("Ad soyad alanı gereklidir.");
-      return;
-    }
-
-    if (!trimmedEmail || !EMAIL_PATTERN.test(trimmedEmail)) {
-      setFormError(
-        "Geçerli bir örnek e-posta adresi girin (örn. ad.soyad@example.com)."
-      );
-      return;
-    }
-
-    const emailExists = members.some(
-      (member) => member.email.toLowerCase() === trimmedEmail
-    );
-    if (emailExists) {
-      setFormError("Bu e-posta adresi listede zaten mevcut.");
-      return;
-    }
-
-    const createdMember: CaptainMemberRecord = {
-      id: `member-preview-${members.length + 1}`,
-      fullName: trimmedName,
-      email: trimmedEmail,
+    const outcome = addRosterMember({
+      fullName: newFullName,
+      email: newEmail,
       departmentId: newDepartmentId,
-      unitIds: [...newUnitIds],
-      role: newRole === "team_captain" ? "member" : newRole,
-      managedUnitId:
-        newRole === "unit_captain" ? (newUnitIds[0] ?? null) : null,
-      managedDepartmentId:
-        newRole === "department_captain" ? newDepartmentId : null,
-      accountStatus: "active",
-      avatar: DEFAULT_AVATAR_CONFIG,
-    };
+      unitIds: newUnitIds,
+      role: newRole,
+    });
 
-    setMembers((previous) => [createdMember, ...previous]);
+    if (!outcome.ok || !outcome.data) {
+      setFormError(outcome.error ?? "Üye eklenemedi.");
+      return;
+    }
+
     setNewFullName("");
     setNewEmail("");
     setNewDepartmentId("dept-yazilim");
@@ -271,7 +218,7 @@ export function MemberManagementView() {
     setNewRole("member");
     setShowAddForm(false);
     setPreviewFeedback(
-      `"${createdMember.fullName}" geçici üye listesine eklendi. Gerçek hesap veya davet e-postası oluşturulmadı.`
+      `"${outcome.data.fullName}" ortak üye listesine eklendi ve işlem loguna kaydedildi. Gerçek hesap veya davet e-postası oluşturulmadı.`
     );
   }
 
@@ -285,8 +232,7 @@ export function MemberManagementView() {
             Üye Yönetimi
           </h1>
           <p className="text-sm text-muted-foreground">
-            Yetkili kapsamınızdaki üyeleri, departman ve birim eşleştirmelerini
-            görüntüleme.
+            Tüm ekip üyelerini, departman ve birim eşleştirmelerini yönetme.
           </p>
         </div>
 
@@ -325,7 +271,7 @@ export function MemberManagementView() {
         <Card className="border border-border bg-card ring-0">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold text-foreground">
-              Yeni Üye Ekle (Takım Kaptanı Önizlemesi)
+              Yeni Üye Ekle (Davet Önizlemesi)
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -389,7 +335,6 @@ export function MemberManagementView() {
                     className="h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground"
                   >
                     <option value="member">Üye</option>
-                    <option value="unit_captain">Birim Kaptanı</option>
                     <option value="department_captain">Departman Kaptanı</option>
                   </select>
                 </div>
@@ -430,7 +375,8 @@ export function MemberManagementView() {
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
-                  Geçici arayüz önizlemesi: gerçek hesap veya davet oluşturulmaz.
+                  Şifre tanımlanmaz; gerçek sistemde davet bağlantısı gönderilir
+                  (geçici demo önizlemesi).
                 </p>
 
                 <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -455,6 +401,87 @@ export function MemberManagementView() {
         </Card>
       )}
 
+      {pendingStatusTarget && (
+        <Card className="border border-primary/35 bg-card ring-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold text-foreground">
+              Hesap Durumu Değişikliğini Onayla — {pendingStatusTarget.fullName}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleConfirmStatusChange}
+              noValidate
+              className="space-y-3"
+            >
+              <p className="text-xs text-muted-foreground">
+                {pendingStatusTarget.accountStatus === "active"
+                  ? "Bu hesap pasif duruma alınacaktır. Geçmiş yoklama kayıtları korunur; gerçek sistemde aktif oturumlar sonlandırılır."
+                  : "Bu hesap yeniden aktif duruma alınacaktır."}
+              </p>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="member-status-reason">Gerekçe (Zorunlu)</Label>
+                <Input
+                  id="member-status-reason"
+                  type="text"
+                  value={statusReason}
+                  onChange={(event) => {
+                    setStatusReason(event.target.value);
+                    if (statusError) setStatusError(null);
+                  }}
+                  placeholder="Örn. Dönem arası izin veya ekip ayrılığı"
+                  className="h-9 bg-background"
+                />
+              </div>
+
+              {pendingStatusTarget.accountStatus === "active" && (
+                <label className="flex items-center gap-2 text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={isSecurityDeactivation}
+                    onChange={(event) =>
+                      setIsSecurityDeactivation(event.target.checked)
+                    }
+                    className="size-4 rounded border-border accent-primary"
+                  />
+                  <span>
+                    Güvenlik gerekçeli pasifleştirme (Departman Kaptanı bu
+                    hesabı yeniden aktifleştiremez)
+                  </span>
+                </label>
+              )}
+
+              {statusError && (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {statusError}
+                </p>
+              )}
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPendingStatusTarget(null);
+                    setStatusReason("");
+                    setStatusError(null);
+                  }}
+                >
+                  İptal
+                </Button>
+                <Button type="submit" size="sm">
+                  {pendingStatusTarget.accountStatus === "active"
+                    ? "Pasifleştirmeyi Onayla"
+                    : "Aktifleştirmeyi Onayla"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Search + Department/Unit + Role/Status Filters */}
       <div className="space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -467,62 +494,57 @@ export function MemberManagementView() {
           />
         </div>
 
-        {(viewer.role === "team_captain" ||
-          viewer.role === "department_captain") && (
-          <div className="flex flex-wrap items-center gap-2.5">
-            {viewer.role === "team_captain" && (
-              <div className="relative w-full sm:w-52">
-                <label htmlFor="member-dept-filter" className="sr-only">
-                  Departmana göre filtrele
-                </label>
-                <select
-                  id="member-dept-filter"
-                  value={effectiveDepartmentId}
-                  onChange={(event) => {
-                    setDepartmentFilter(event.target.value);
-                    setUnitFilter("all");
-                  }}
-                  className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <option value="all">Tüm Departmanlar</option>
-                  {authorizedDepartments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-
-            <div className="relative w-full sm:w-52">
-              <label htmlFor="member-unit-filter" className="sr-only">
-                Birime göre filtrele
-              </label>
-              <select
-                id="member-unit-filter"
-                value={effectiveUnitId}
-                onChange={(event) => setUnitFilter(event.target.value)}
-                className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <option value="all">Tüm Birimler</option>
-                {authorizedUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name}
-                  </option>
-                ))}
-                <option value="unassigned">Birimsiz Üyeler</option>
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-full sm:w-52">
+            <label htmlFor="member-dept-filter" className="sr-only">
+              Departmana göre filtrele
+            </label>
+            <select
+              id="member-dept-filter"
+              value={effectiveDepartmentId}
+              onChange={(event) => {
+                setDepartmentFilter(event.target.value);
+                setUnitFilter("all");
+              }}
+              className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <option value="all">Tüm Departmanlar</option>
+              {authorizedDepartments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
           </div>
-        )}
+
+          <div className="relative w-full sm:w-52">
+            <label htmlFor="member-unit-filter" className="sr-only">
+              Birime göre filtrele
+            </label>
+            <select
+              id="member-unit-filter"
+              value={effectiveUnitId}
+              onChange={(event) => setUnitFilter(event.target.value)}
+              className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <option value="all">Tüm Birimler</option>
+              {authorizedUnits.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+              <option value="unassigned">Birimsiz Üyeler</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
       </div>
 
       {previewFeedback && (
@@ -540,21 +562,19 @@ export function MemberManagementView() {
       )}
 
       <MemberTable
-        members={filteredMembers}
+        members={filteredMembers as CaptainMemberRecord[]}
         viewer={viewer}
         canManageOrg={capabilities.canManageOrganization}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
         onChangeRole={handleChangeRole}
-        onToggleStatus={handleToggleStatus}
+        onToggleStatus={handleRequestToggleStatus}
       />
 
       <p className="text-xs text-muted-foreground">
-        Toplam {filteredMembers.length} / {scopedMembers.length} yetkili üye
-        listeleniyor.{" "}
-        {capabilities.canManageOrganization
-          ? "Organizasyon ve rol atamaları geçici demo önizlemesidir; kendi hesabınız ve üst düzey roller değiştirilemez."
-          : "Bu yetki düzeyinde üye listesi yalnızca kendi departman/birim kapsamınız için salt okunurdur."}
+        Toplam {filteredMembers.length} / {authorizedRoster.length} yetkili üye
+        listeleniyor. Organizasyon ve rol atamaları ortak demo durumunda tutulur;
+        kendi hesabınız ve korumalı roller değiştirilemez.
       </p>
     </div>
   );

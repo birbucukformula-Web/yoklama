@@ -47,16 +47,22 @@ const WORKSHOP_LINKED_MEMBERS: CaptainMemberRecord[] =
       departmentId: assignment.departmentId,
       unitIds: assignment.unitIds,
       role: assignment.role,
-      managedUnitId: assignment.managedUnitId,
       managedDepartmentId: assignment.managedDepartmentId,
       accountStatus: "active",
+      deactivationSource: "none",
+      deactivationReason: null,
       avatar: member.avatar,
     };
   });
 
 type RawSyntheticMember = Omit<
   CaptainMemberRecord,
-  "departmentId" | "unitIds" | "role" | "managedUnitId" | "managedDepartmentId"
+  | "departmentId"
+  | "unitIds"
+  | "role"
+  | "managedDepartmentId"
+  | "deactivationSource"
+  | "deactivationReason"
 >;
 
 const RAW_ADDITIONAL_SYNTHETIC_MEMBERS: RawSyntheticMember[] = [
@@ -306,13 +312,17 @@ const RAW_ADDITIONAL_SYNTHETIC_MEMBERS: RawSyntheticMember[] = [
 const ADDITIONAL_SYNTHETIC_MEMBERS: CaptainMemberRecord[] =
   RAW_ADDITIONAL_SYNTHETIC_MEMBERS.map((member) => {
     const assignment = getMemberAssignment(member.id);
+    const isInactive = member.accountStatus === "inactive";
     return {
       ...member,
       departmentId: assignment.departmentId,
       unitIds: assignment.unitIds,
       role: assignment.role,
-      managedUnitId: assignment.managedUnitId,
       managedDepartmentId: assignment.managedDepartmentId,
+      deactivationSource: isInactive ? "team_captain_standard" : "none",
+      deactivationReason: isInactive
+        ? "Sentetik demo verisi: pasif hesap örneği."
+        : null,
     };
   });
 

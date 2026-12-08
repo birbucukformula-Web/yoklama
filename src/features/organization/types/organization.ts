@@ -1,8 +1,16 @@
-export type MemberRole =
-  | "member"
-  | "unit_captain"
+export type MemberRole = "member" | "department_captain" | "team_captain";
+
+export type MemberAccountStatus = "active" | "inactive";
+
+/**
+ * Tracks who deactivated an account so department captains cannot override
+ * security-related deactivations performed by a team captain.
+ */
+export type AccountDeactivationSource =
+  | "none"
   | "department_captain"
-  | "team_captain";
+  | "team_captain_standard"
+  | "team_captain_security";
 
 export interface OrganizationDepartment {
   readonly id: string;
@@ -19,14 +27,13 @@ export interface OrganizationUnit {
 
 /**
  * Separates organizational membership (department + 0..N units within department)
- * from captaincy role assignment (role + optional managed unit/department ID).
+ * from captaincy role assignment (role + optional managed department ID).
  */
 export interface MemberOrganizationAssignment {
   readonly memberId: string;
   readonly departmentId: string;
   readonly unitIds: readonly string[];
   readonly role: MemberRole;
-  readonly managedUnitId: string | null;
   readonly managedDepartmentId: string | null;
 }
 
@@ -35,12 +42,15 @@ export interface AccessViewer {
   readonly role: MemberRole;
   readonly departmentId: string;
   readonly unitIds: readonly string[];
-  readonly managedUnitId: string | null;
   readonly managedDepartmentId: string | null;
+  readonly accountStatus: MemberAccountStatus;
 }
 
 export interface CaptainCapabilities {
   readonly canAccessManagementPanel: boolean;
+  readonly canAccessDepartmentWorkspace: boolean;
+  readonly canManageDepartmentMembers: boolean;
+  readonly canViewDepartmentWeeklyAttendance: boolean;
   readonly canViewDetailedAttendance: boolean;
   readonly canViewWeeklyReports: boolean;
   readonly canViewMonthlyReports: boolean;

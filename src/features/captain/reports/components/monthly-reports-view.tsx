@@ -16,7 +16,6 @@ import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
-import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
 import { MemberAttendanceSummary } from "@/src/features/captain/reports/components/member-attendance-summary";
 import {
   ReportActions,
@@ -42,10 +41,10 @@ import {
 } from "@/src/features/captain/reports/utils/report-calculations";
 import {
   getDepartmentName,
-  getMemberAssignment,
   getRoleLabel,
   getUnitName,
 } from "@/src/features/organization/data/mock-organization";
+import { memberRecordToAssignment } from "@/src/features/organization/utils/roster-state-helpers";
 import {
   ATTENDANCE_NON_EVALUATIVE_NOTE,
   MULTI_UNIT_DEDUPLICATION_NOTE,
@@ -66,7 +65,12 @@ export function MonthlyReportsContent({
 }: {
   initialPeriodKey?: string;
 }) {
-  const { activeAccount, attendanceRecords } = useMemberAvatar();
+  const {
+    activeAccount,
+    attendanceRecords,
+    authorizedRoster,
+    getCanonicalAssignment,
+  } = useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
   const capabilities = getCaptainCapabilities(viewer);
   const baseScopeLabel = getAuthorizedScopeLabel(viewer);
@@ -98,7 +102,7 @@ export function MonthlyReportsContent({
     };
   }, []);
 
-  // Force weekly-only view if active account cannot view monthly reports (e.g. unit_captain)
+  // Enforce monthly capability defensively for report tabs
   const effectiveTab: ReportViewTab = capabilities.canViewMonthlyReports
     ? activeTab
     : "weekly";
@@ -109,12 +113,11 @@ export function MonthlyReportsContent({
   );
 
   // Strictly clamp department & unit filters to viewer's authorized scope
-  const effectiveDepartmentId =
-    viewer.role === "team_captain"
-      ? authorizedDepartments.some((d) => d.id === departmentFilter)
-        ? departmentFilter
-        : "all"
-      : viewer.managedDepartmentId ?? viewer.departmentId;
+  const effectiveDepartmentId = authorizedDepartments.some(
+    (d) => d.id === departmentFilter
+  )
+    ? departmentFilter
+    : "all";
 
   const authorizedUnits = useMemo(
     () => getAuthorizedUnits(viewer, effectiveDepartmentId),
@@ -122,18 +125,12 @@ export function MonthlyReportsContent({
   );
 
   const effectiveUnitId =
-    viewer.role === "unit_captain"
-      ? viewer.managedUnitId ?? "all"
-      : unitFilter === "unassigned" ||
-          authorizedUnits.some((u) => u.id === unitFilter)
-        ? unitFilter
-        : "all";
+    unitFilter === "unassigned" ||
+    authorizedUnits.some((u) => u.id === unitFilter)
+      ? unitFilter
+      : "all";
 
   const selectedScopeLabel = useMemo(() => {
-    if (viewer.role === "unit_captain") {
-      return baseScopeLabel;
-    }
-
     const deptPart =
       effectiveDepartmentId === "all"
         ? "Tüm Takım"
@@ -146,16 +143,16 @@ export function MonthlyReportsContent({
       return `${deptPart} · Birimsiz Üyeler`;
     }
     return `${deptPart} · ${getUnitName(effectiveUnitId)} Birimi`;
-  }, [baseScopeLabel, effectiveDepartmentId, effectiveUnitId, viewer.role]);
+  }, [effectiveDepartmentId, effectiveUnitId]);
 
-  // Filter records & member counts strictly through centralized privacy + org scope
+  // Filter records & member counts strictly through centralized privacy + live canonical roster
   const {
     scopedAttendanceRecords,
     scopedTotalMembers,
     hasMultiUnitOverlapInScope,
   } = useMemo(() => {
     const matchesOrgFilter = (memberId: string) => {
-      const assignment = getMemberAssignment(memberId);
+      const assignment = getCanonicalAssignment(memberId);
       if (
         effectiveDepartmentId !== "all" &&
         assignment.departmentId !== effectiveDepartmentId
@@ -171,16 +168,19 @@ export function MonthlyReportsContent({
       return true;
     };
 
-    const allowedRoster = MOCK_CAPTAIN_MEMBERS.filter(
+    const allowedRoster = authorizedRoster.filter(
       (member) =>
-        canViewMemberAttendance(viewer, getMemberAssignment(member.id)) &&
+        canViewMemberAttendance(viewer, memberRecordToAssignment(member)) &&
         matchesOrgFilter(member.id)
     );
 
     const allowedRecords = attendanceRecords.filter(
       (record) =>
-        canViewMemberIdAttendance(viewer, record.memberId) &&
-        matchesOrgFilter(record.memberId)
+        canViewMemberIdAttendance(
+          viewer,
+          record.memberId,
+          getCanonicalAssignment
+        ) && matchesOrgFilter(record.memberId)
     );
 
     const hasMultiUnit = allowedRoster.some((m) => m.unitIds.length > 1);
@@ -190,7 +190,14 @@ export function MonthlyReportsContent({
       scopedTotalMembers: allowedRoster.length,
       hasMultiUnitOverlapInScope: hasMultiUnit,
     };
-  }, [attendanceRecords, effectiveDepartmentId, effectiveUnitId, viewer]);
+  }, [
+    attendanceRecords,
+    authorizedRoster,
+    effectiveDepartmentId,
+    effectiveUnitId,
+    getCanonicalAssignment,
+    viewer,
+  ]);
 
   const baseReport =
     getMonthlyReportByPeriod(selectedPeriodKey) ?? MOCK_MONTHLY_REPORTS[0];
@@ -224,7 +231,7 @@ export function MonthlyReportsContent({
     // For synthetic historical periods (Oct / Sep), filter memberSummaries strictly
     // through viewer privacy + selected org scope and recompute deduplicated totals.
     const matchesOrgFilter = (memberId: string) => {
-      const assignment = getMemberAssignment(memberId);
+      const assignment = getCanonicalAssignment(memberId);
       if (
         effectiveDepartmentId !== "all" &&
         assignment.departmentId !== effectiveDepartmentId
@@ -242,8 +249,11 @@ export function MonthlyReportsContent({
 
     const allowedSummaries = baseReport.memberSummaries.filter(
       (summary) =>
-        canViewMemberIdAttendance(viewer, summary.memberId) &&
-        matchesOrgFilter(summary.memberId)
+        canViewMemberIdAttendance(
+          viewer,
+          summary.memberId,
+          getCanonicalAssignment
+        ) && matchesOrgFilter(summary.memberId)
     );
 
     const totalAttendanceDays = allowedSummaries.reduce(
@@ -263,7 +273,7 @@ export function MonthlyReportsContent({
     ).length;
 
     const isUnfilteredTeam =
-      viewer.role === "team_captain" &&
+      viewer?.role === "team_captain" &&
       effectiveDepartmentId === "all" &&
       effectiveUnitId === "all";
 
@@ -286,10 +296,15 @@ export function MonthlyReportsContent({
     baseReport,
     effectiveDepartmentId,
     effectiveUnitId,
+    getCanonicalAssignment,
     scopedAttendanceRecords,
     scopedTotalMembers,
     viewer,
   ]);
+
+  if (!viewer || !capabilities.canAccessManagementPanel) {
+    return null;
+  }
 
   const isEmpty = scopedMonthlyReport.status === "empty";
   const maxBar = Math.max(
@@ -463,66 +478,61 @@ export function MonthlyReportsContent({
           </div>
         )}
 
-        {(viewer.role === "team_captain" ||
-          viewer.role === "department_captain") && (
-          <div className="flex flex-wrap items-center gap-2">
-            {viewer.role === "team_captain" && (
-              <div className="relative w-full sm:w-48">
-                <label htmlFor="report-dept-filter" className="sr-only">
-                  Departmana göre filtrele
-                </label>
-                <select
-                  id="report-dept-filter"
-                  value={effectiveDepartmentId}
-                  onChange={(event) => {
-                    setDepartmentFilter(event.target.value);
-                    setUnitFilter("all");
-                    setActionFeedback(null);
-                  }}
-                  className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <option value="all">Tüm Departmanlar</option>
-                  {authorizedDepartments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-            )}
-
-            <div className="relative w-full sm:w-48">
-              <label htmlFor="report-unit-filter" className="sr-only">
-                Birime göre filtrele
-              </label>
-              <select
-                id="report-unit-filter"
-                value={effectiveUnitId}
-                onChange={(event) => {
-                  setUnitFilter(event.target.value);
-                  setActionFeedback(null);
-                }}
-                className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <option value="all">Tüm Birimler</option>
-                {authorizedUnits.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name}
-                  </option>
-                ))}
-                <option value="unassigned">Birimsiz Üyeler</option>
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-48">
+            <label htmlFor="report-dept-filter" className="sr-only">
+              Departmana göre filtrele
+            </label>
+            <select
+              id="report-dept-filter"
+              value={effectiveDepartmentId}
+              onChange={(event) => {
+                setDepartmentFilter(event.target.value);
+                setUnitFilter("all");
+                setActionFeedback(null);
+              }}
+              className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <option value="all">Tüm Departmanlar</option>
+              {authorizedDepartments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
           </div>
-        )}
+
+          <div className="relative w-full sm:w-48">
+            <label htmlFor="report-unit-filter" className="sr-only">
+              Birime göre filtrele
+            </label>
+            <select
+              id="report-unit-filter"
+              value={effectiveUnitId}
+              onChange={(event) => {
+                setUnitFilter(event.target.value);
+                setActionFeedback(null);
+              }}
+              className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <option value="all">Tüm Birimler</option>
+              {authorizedUnits.map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+              <option value="unassigned">Birimsiz Üyeler</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+        </div>
       </div>
 
       {effectiveTab === "weekly" ? (
@@ -530,7 +540,7 @@ export function MonthlyReportsContent({
           scopeLabel={selectedScopeLabel}
           authorizedTotalMembers={scopedTotalMembers}
           authorizedRecords={scopedAttendanceRecords}
-          isUnitCaptain={viewer.role === "unit_captain"}
+          lookupAssignment={getCanonicalAssignment}
         />
       ) : (
         <>

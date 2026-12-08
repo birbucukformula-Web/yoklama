@@ -43,6 +43,10 @@ export function QrManagementView() {
 
   const currentQr = MOCK_WEEKLY_QR_BY_STATE[qrState];
 
+  if (!viewer || !canManageGlobalQr) {
+    return null;
+  }
+
   function handleRenewPreview() {
     if (!canManageGlobalQr) return;
     setPreviewRevision((previous) => previous + 1);

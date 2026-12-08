@@ -39,7 +39,7 @@ export function DashboardView() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <WelcomeBanner firstName={activeAccount.firstName} />
+      <WelcomeBanner firstName={activeAccount?.firstName ?? "Üye"} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ActiveMembersCard count={activeCount} status={status} />

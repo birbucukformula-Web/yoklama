@@ -7,20 +7,26 @@ import type {
 
 export const ROLE_LABELS: Record<MemberRole, string> = {
   member: "Üye",
-  unit_captain: "Birim Kaptanı",
   department_captain: "Departman Kaptanı",
   team_captain: "Takım Kaptanı",
 };
 
 export const ROLE_HIERARCHY_RANK: Record<MemberRole, number> = {
   member: 0,
-  unit_captain: 1,
-  department_captain: 2,
-  team_captain: 3,
+  department_captain: 1,
+  team_captain: 2,
 };
 
 export function isCaptainRole(role: MemberRole): boolean {
-  return role !== "member";
+  return role === "department_captain" || role === "team_captain";
+}
+
+export function isDepartmentCaptainRole(role: MemberRole): boolean {
+  return role === "department_captain";
+}
+
+export function isTeamCaptainRole(role: MemberRole): boolean {
+  return role === "team_captain";
 }
 
 export function getRoleLabel(role: MemberRole): string {
@@ -94,18 +100,11 @@ export const MOCK_UNITS: readonly OrganizationUnit[] = Object.freeze([
 ]);
 
 /**
- * Canonical single-account organizational assignments for all 24 synthetic members.
- * Covers all required test archetypes:
- * - Web-only member: Arda K. (member-arda)
- * - Web + Oyun multi-unit member: Lidya Su (member-lidya)
- * - Oyun-only member: Ece Y. (member-ece)
- * - Otonom-only member: Selin A. (member-selin)
- * - Yazılım member without unit assignment: Kerem B. (member-kerem)
- * - Other department member: Can Ö. (member-can, Donanım Örnek)
- * - Peer unit captain sharing Web unit: Elif N. (Oyun captain also in Web)
- * - Unit captain (Web): Mert D. (member-mert)
- * - Department captain (Yazılım): Zeynep T. (member-zeynep)
- * - Team captain: Ayşe M. (member-ayse)
+ * Canonical single-account organizational assignments for all 24 synthetic members
+ * under the three-role model (member, department_captain, team_captain).
+ * Former unit_captain synthetic identities (member-mert, member-burak, member-elif,
+ * member-kaan) are preserved as ordinary members with their existing department and
+ * unit memberships intact.
  */
 export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
   Record<string, MemberOrganizationAssignment>
@@ -115,7 +114,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-web", "unit-oyun"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-arda": {
@@ -123,7 +121,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-web"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-ece": {
@@ -131,15 +128,13 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-oyun"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-mert": {
     memberId: "member-mert",
     departmentId: "dept-yazilim",
     unitIds: ["unit-web"],
-    role: "unit_captain",
-    managedUnitId: "unit-web",
+    role: "member",
     managedDepartmentId: null,
   },
   "member-selin": {
@@ -147,7 +142,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-otonom"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-kerem": {
@@ -155,7 +149,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: [],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-zeynep": {
@@ -163,7 +156,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-otonom"],
     role: "department_captain",
-    managedUnitId: null,
     managedDepartmentId: "dept-yazilim",
   },
   "member-can": {
@@ -171,7 +163,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-elektronik-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-deniz": {
@@ -179,23 +170,20 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-mekanik-ornek"],
     role: "department_captain",
-    managedUnitId: null,
     managedDepartmentId: "dept-donanim-ornek",
   },
   "member-burak": {
     memberId: "member-burak",
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-elektronik-ornek"],
-    role: "unit_captain",
-    managedUnitId: "unit-elektronik-ornek",
+    role: "member",
     managedDepartmentId: null,
   },
   "member-elif": {
     memberId: "member-elif",
     departmentId: "dept-yazilim",
     unitIds: ["unit-oyun", "unit-web"],
-    role: "unit_captain",
-    managedUnitId: "unit-oyun",
+    role: "member",
     managedDepartmentId: null,
   },
   "member-emre": {
@@ -203,7 +191,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-web"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-ayse": {
@@ -211,7 +198,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-organizasyon-ornek",
     unitIds: [],
     role: "team_captain",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-yusuf": {
@@ -219,7 +205,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: [],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-defne": {
@@ -227,15 +212,13 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-mekanik-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-kaan": {
     memberId: "member-kaan",
     departmentId: "dept-yazilim",
     unitIds: ["unit-otonom"],
-    role: "unit_captain",
-    managedUnitId: "unit-otonom",
+    role: "member",
     managedDepartmentId: null,
   },
   "member-melis": {
@@ -243,7 +226,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-web"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-onur": {
@@ -251,7 +233,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-elektronik-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-sude": {
@@ -259,7 +240,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-oyun"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-baris": {
@@ -267,7 +247,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-otonom"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-irem": {
@@ -275,7 +254,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-organizasyon-ornek",
     unitIds: ["unit-iletisim-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-tarik": {
@@ -283,7 +261,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-donanim-ornek",
     unitIds: ["unit-mekanik-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-naz": {
@@ -291,7 +268,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-yazilim",
     unitIds: ["unit-web"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
   "member-tolga": {
@@ -299,7 +275,6 @@ export const MOCK_MEMBER_ASSIGNMENTS: Readonly<
     departmentId: "dept-organizasyon-ornek",
     unitIds: ["unit-iletisim-ornek"],
     role: "member",
-    managedUnitId: null,
     managedDepartmentId: null,
   },
 });
@@ -309,7 +284,6 @@ const DEFAULT_ASSIGNMENT: MemberOrganizationAssignment = {
   departmentId: "dept-yazilim",
   unitIds: [],
   role: "member",
-  managedUnitId: null,
   managedDepartmentId: null,
 };
 

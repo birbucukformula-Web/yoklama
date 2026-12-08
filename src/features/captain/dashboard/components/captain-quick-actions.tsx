@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { captainNavigation } from "@/src/config/navigation";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import {
@@ -19,11 +18,13 @@ export function CaptainQuickActions() {
   const { activeAccount } = useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
 
-  const visibleItems = IS_DEMO_MODE
-    ? ALL_QUICK_ACTION_ITEMS.filter((item) =>
-        canAccessCaptainRoute(viewer, item.href)
-      )
-    : ALL_QUICK_ACTION_ITEMS;
+  const visibleItems = ALL_QUICK_ACTION_ITEMS.filter((item) =>
+    canAccessCaptainRoute(viewer, item.href)
+  );
+
+  if (visibleItems.length === 0) {
+    return null;
+  }
 
   return (
     <Card className="border border-border bg-card ring-0">

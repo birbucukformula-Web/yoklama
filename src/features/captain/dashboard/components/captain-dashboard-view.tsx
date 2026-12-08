@@ -1,11 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
-import { BarChart3, Shield } from "lucide-react";
-import { cn } from "cn";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Shield } from "lucide-react";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { AttendanceOverviewChart } from "@/src/features/captain/dashboard/components/attendance-overview-chart";
 import { CaptainQrSummary } from "@/src/features/captain/dashboard/components/captain-qr-summary";
@@ -24,14 +20,9 @@ import type {
   CaptainAttendanceRecord,
   CaptainDashboardSummary,
 } from "@/src/features/captain/dashboard/types/captain-dashboard";
-import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
-import {
-  getMemberAssignment,
-  getRoleLabel,
-} from "@/src/features/organization/data/mock-organization";
+import { getRoleLabel } from "@/src/features/organization/data/mock-organization";
 import {
   canViewMemberIdAttendance,
-  canViewMemberInRoster,
   getAuthorizedScopeLabel,
   getCaptainCapabilities,
   resolveEffectiveCaptainViewer,
@@ -40,18 +31,28 @@ import {
 const TODAY_DATE_KEY = "2026-12-02";
 
 export function CaptainDashboardView() {
-  const { activeAccount, attendanceRecords } = useMemberAvatar();
+  const {
+    activeAccount,
+    activeWorkshopMembers,
+    attendanceRecords,
+    authorizedRoster,
+    getCanonicalAssignment,
+  } = useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
   const capabilities = getCaptainCapabilities(viewer);
   const scopeLabel = getAuthorizedScopeLabel(viewer);
 
   const { summary, attendanceSeries, recentVisibleRecords } = useMemo(() => {
-    const authorizedRosterCount = MOCK_CAPTAIN_MEMBERS.filter((member) =>
-      canViewMemberInRoster(viewer, getMemberAssignment(member.id))
-    ).length;
+    if (!viewer || !capabilities.canAccessManagementPanel) {
+      return {
+        summary: MOCK_CAPTAIN_DASHBOARD_SUMMARY,
+        attendanceSeries: [] as CaptainAttendanceBarPoint[],
+        recentVisibleRecords: [] as CaptainAttendanceRecord[],
+      };
+    }
 
     const authorizedRecords = attendanceRecords.filter((record) =>
-      canViewMemberIdAttendance(viewer, record.memberId)
+      canViewMemberIdAttendance(viewer, record.memberId, getCanonicalAssignment)
     );
 
     const todayRecords: CaptainAttendanceRecord[] = authorizedRecords
@@ -68,34 +69,25 @@ export function CaptainDashboardView() {
         status: record.status === "active" ? "active" : "completed",
       }));
 
-    const activeMemberIds = new Set(
-      todayRecords
-        .filter((record) => record.status === "active")
-        .map((record) => record.memberId)
-    );
-
     const completedTodayCount = todayRecords.filter(
       (record) => record.status === "completed"
     ).length;
 
     const liveSummary: CaptainDashboardSummary = {
       ...MOCK_CAPTAIN_DASHBOARD_SUMMARY,
-      totalMembers: authorizedRosterCount,
-      activeMembers: activeMemberIds.size,
+      totalMembers: authorizedRoster.length,
+      // Live workshop counts reflect visible participants only (consistent with /workshop)
+      activeMembers: activeWorkshopMembers.length,
       todayTotalCheckIns: todayRecords.length,
       todayCompletedSessions: completedTodayCount,
     };
 
-    // Only show team-wide historical chart for team_captain so department/unit
-    // captains never see another department's aggregate counts.
     const liveSeries: CaptainAttendanceBarPoint[] =
-      viewer.role === "team_captain"
-        ? MOCK_CAPTAIN_ATTENDANCE_SERIES.map((point) =>
-            point.isCurrent
-              ? { ...point, attendeeCount: todayRecords.length }
-              : point
-          )
-        : [];
+      MOCK_CAPTAIN_ATTENDANCE_SERIES.map((point) =>
+        point.isCurrent
+          ? { ...point, attendeeCount: todayRecords.length }
+          : point
+      );
 
     const visibleRecent: CaptainAttendanceRecord[] = [
       ...todayRecords.filter((record) => record.status === "active").slice(0, 4),
@@ -107,7 +99,18 @@ export function CaptainDashboardView() {
       attendanceSeries: liveSeries,
       recentVisibleRecords: visibleRecent,
     };
-  }, [attendanceRecords, viewer]);
+  }, [
+    activeWorkshopMembers.length,
+    attendanceRecords,
+    authorizedRoster.length,
+    capabilities.canAccessManagementPanel,
+    getCanonicalAssignment,
+    viewer,
+  ]);
+
+  if (!viewer || !capabilities.canAccessManagementPanel) {
+    return null;
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -149,43 +152,7 @@ export function CaptainDashboardView() {
         <CaptainQrSummary qrSummary={MOCK_CAPTAIN_WEEKLY_QR} />
       </div>
 
-      {capabilities.canViewDetailedAttendance ? (
-        <RecentAttendance records={recentVisibleRecords} />
-      ) : (
-        <Card className="border border-border bg-card ring-0">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <BarChart3 className="size-4 text-primary" aria-hidden="true" />
-              <span>
-                {viewer.role === "department_captain"
-                  ? "Gün Bazlı Departman Raporları"
-                  : "Haftalık Gün Bazlı Birim Özeti"}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
-              {viewer.role === "department_captain"
-                ? "Departman kaptanı yetkisiyle sorumlu olduğunuz departmandaki üyelerin haftalık ve aylık gün bazlı katılım raporlarını görüntüleyebilirsiniz. Bireysel giriş/çıkış saatleri ve oturum süreleri gizlilik kararı gereği ayrı tutulur."
-                : "Birim kaptanı yetkisiyle yalnızca sorumlu olduğunuz birimdeki üyelerin haftalık gün bazlı katılım özetlerini görüntüleyebilirsiniz. Bireysel süreler, giriş/çıkış saatleri ve aylık PDF arşivi bu yetki düzeyinde kapalıdır."}
-            </p>
-            <Link
-              href="/captain/reports"
-              className={cn(
-                buttonVariants({ variant: "default", size: "sm" }),
-                "w-fit shrink-0 gap-1.5 text-xs"
-              )}
-            >
-              <BarChart3 className="size-3.5" aria-hidden="true" />
-              <span>
-                {viewer.role === "department_captain"
-                  ? "Raporları Aç"
-                  : "Haftalık Raporu Aç"}
-              </span>
-            </Link>
-          </CardContent>
-        </Card>
-      )}
+      <RecentAttendance records={recentVisibleRecords} />
 
       <CaptainQuickActions />
     </div>
