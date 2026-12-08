@@ -1,23 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { AttendanceRecordsPagination } from "@/src/features/captain/attendance/components/attendance-records-pagination";
 import { AuditLogsFilters } from "@/src/features/captain/audit-logs/components/audit-logs-filters";
 import { AuditLogsTable } from "@/src/features/captain/audit-logs/components/audit-logs-table";
 import {
   AUDIT_ACTION_LABELS,
-  AVAILABLE_AUDIT_DATES,
-  MOCK_AUDIT_LOGS,
+  extractAvailableAuditDates,
 } from "@/src/features/captain/audit-logs/data/mock-audit-logs";
 import type { AuditActionFilter } from "@/src/features/captain/audit-logs/types/audit-log";
+import {
+  getCaptainCapabilities,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
 const PAGE_SIZE = 10;
 
 export function AuditLogsView() {
+  const { activeAccount, auditLogs } = useMemberAvatar();
+  const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const capabilities = getCaptainCapabilities(viewer);
+
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState<AuditActionFilter>("all");
   const [selectedDate, setSelectedDate] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+
+  const availableDates = useMemo(
+    () => extractAvailableAuditDates(auditLogs),
+    [auditLogs]
+  );
 
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase("tr-TR");
   const hasActiveFilters =
@@ -25,7 +38,7 @@ export function AuditLogsView() {
     actionFilter !== "all" ||
     selectedDate !== "all";
 
-  const filteredRecords = MOCK_AUDIT_LOGS.filter((record) => {
+  const filteredRecords = auditLogs.filter((record) => {
     const matchesSearch =
       normalizedQuery.length === 0 ||
       record.actorName.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
@@ -43,6 +56,10 @@ export function AuditLogsView() {
 
     return matchesSearch && matchesAction && matchesDate;
   });
+
+  if (!viewer || !capabilities.canViewAuditLogs) {
+    return null;
+  }
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -74,7 +91,7 @@ export function AuditLogsView() {
         searchQuery={searchQuery}
         actionFilter={actionFilter}
         selectedDate={selectedDate}
-        availableDates={AVAILABLE_AUDIT_DATES}
+        availableDates={availableDates}
         onSearchChange={(value) => {
           setSearchQuery(value);
           setCurrentPage(1);
@@ -105,10 +122,9 @@ export function AuditLogsView() {
       />
 
       <p className="text-xs text-muted-foreground">
-        Not: Bu ekrandaki denetim kayıtları sentetik örnek verilerdir; önceki
-        arayüz etkileşimleri gerçek işlem kaydı oluşturmaz. İşlem logları salt
-        okunurdur ve gerçek denetim kaydı altyapısı backend aşamalarında
-        eklenecektir.
+        Not: İşlem logları salt okunurdur ve silinemez; bu aşamada ortak demo
+        durumundaki sentetik önizleme kayıtlarını gösterir. Gerçek ekleme-yalnız
+        (append-only) denetim kaydı altyapısı backend aşamalarında eklenecektir.
       </p>
     </div>
   );

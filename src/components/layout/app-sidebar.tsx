@@ -10,14 +10,19 @@ import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import {
   captainNavigation,
   captainPanelNavItem,
+  departmentWorkspaceNavItem,
   isNavItemActive,
   memberNavigation,
   memberReturnNavItem,
 } from "@/src/config/navigation";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
-import { isCaptainRole } from "@/src/features/organization/data/mock-organization";
-import { canAccessCaptainRoute } from "@/src/features/organization/utils/access-scope";
+import { isTeamCaptainRole } from "@/src/features/organization/data/mock-organization";
+import {
+  canAccessCaptainRoute,
+  canAccessDepartmentRoute,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 
 export type AppShellVariant = "member" | "captain";
 
@@ -38,19 +43,31 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const { activeAccount, savedAvatar } = useMemberAvatar();
+  const effectiveCaptainViewer = resolveEffectiveCaptainViewer(activeAccount);
+  const canAccessDepartment = canAccessDepartmentRoute(effectiveCaptainViewer);
+  const memberNavItems = canAccessDepartment
+    ? [
+        ...memberNavigation.slice(0, -1),
+        departmentWorkspaceNavItem,
+        memberNavigation[memberNavigation.length - 1],
+      ]
+    : memberNavigation;
   const navItems =
     variant === "captain"
-      ? IS_DEMO_MODE
-        ? captainNavigation.filter((item) =>
-            canAccessCaptainRoute(activeAccount, item.href)
-          )
-        : captainNavigation
-      : memberNavigation;
+      ? captainNavigation.filter((item) =>
+          canAccessCaptainRoute(effectiveCaptainViewer, item.href)
+        )
+      : memberNavItems;
   const homeHref = variant === "captain" ? "/captain" : "/dashboard";
   const ReturnIcon = memberReturnNavItem.icon;
   const CaptainIcon = captainPanelNavItem.icon;
   const showCaptainEntry =
-    variant === "member" && isCaptainRole(activeAccount.role);
+    variant === "member" &&
+    Boolean(
+      effectiveCaptainViewer && isTeamCaptainRole(effectiveCaptainViewer.role)
+    );
+  const displayName = activeAccount?.fullName ?? "Oturum Açılmadı";
+  const displayRoleLabel = activeAccount?.roleLabel ?? "Misafir";
 
   return (
     <aside
@@ -166,9 +183,7 @@ export function AppSidebar({
       <div className="shrink-0 border-t border-sidebar-border p-3">
         <div
           title={
-            collapsed
-              ? `${activeAccount.fullName} (${activeAccount.roleLabel})`
-              : undefined
+            collapsed ? `${displayName} (${displayRoleLabel})` : undefined
           }
           className={cn(
             "flex items-center gap-3 rounded-lg px-2 py-2",
@@ -181,10 +196,10 @@ export function AppSidebar({
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-sidebar-foreground">
-                {activeAccount.fullName}
+                {displayName}
               </p>
               <p className="truncate text-xs text-muted-foreground">
-                {activeAccount.roleLabel}
+                {displayRoleLabel}
               </p>
             </div>
           )}

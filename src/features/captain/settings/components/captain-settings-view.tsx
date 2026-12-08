@@ -18,10 +18,15 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { CaptainNotificationSection } from "@/src/features/captain/settings/components/captain-notification-section";
 import { SystemSettingsSection } from "@/src/features/captain/settings/components/system-settings-section";
 import { TeamPermissionsSection } from "@/src/features/captain/settings/components/team-permissions-section";
 import { WorkshopInfoSection } from "@/src/features/captain/settings/components/workshop-info-section";
+import {
+  getCaptainCapabilities,
+  resolveEffectiveCaptainViewer,
+} from "@/src/features/organization/utils/access-scope";
 import {
   INITIAL_CAPTAIN_SETTINGS,
   isCaptainSettingsDirty,
@@ -50,6 +55,10 @@ const SECTION_NAV_ITEMS: readonly SettingsNavItem[] = [
 ];
 
 export function CaptainSettingsView() {
+  const { activeAccount } = useMemberAvatar();
+  const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const capabilities = getCaptainCapabilities(viewer);
+
   const [activeSection, setActiveSection] =
     useState<CaptainSettingsSectionId>("workshop");
   const [savedPreview, setSavedPreview] = useState<CaptainSettingsState>(
@@ -77,6 +86,10 @@ export function CaptainSettingsView() {
     INITIAL_CAPTAIN_SETTINGS
   );
   const isEditableSection = activeSection !== "permissions";
+
+  if (!viewer || !capabilities.canEditSystemSettings) {
+    return null;
+  }
 
   function handleSavePreview() {
     const validationErrors = validateCaptainSettings(draft);

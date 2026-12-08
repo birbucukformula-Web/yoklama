@@ -1,7 +1,9 @@
 export type AuditActionType =
   | "member_created"
   | "member_role_updated"
+  | "member_units_updated"
   | "member_status_updated"
+  | "attendance_detail_accessed"
   | "attendance_corrected"
   | "qr_renewed"
   | "monthly_report_generated"

@@ -12,9 +12,10 @@ import type {
 } from "@/src/features/captain/reports/types/report";
 import { getMemberAssignment } from "@/src/features/organization/data/mock-organization";
 import {
+  DEPARTMENT_WEEKLY_ATTENDANCE_WINDOW_WEEKS,
   PROVISIONAL_MIN_ATTENDANCE_DAY_MINUTES,
   REPORTING_TIMEZONE,
-  UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS,
+  type MemberAssignmentLookup,
 } from "@/src/features/organization/utils/access-scope";
 
 const TURKISH_MONTHS_SHORT = [
@@ -288,8 +289,8 @@ export interface RollingWeekWindow {
 }
 
 /**
- * Provisional rolling 4-week Monday–Sunday windows anchored to demo current date (2 Ara 2026)
- * in Europe/Istanbul. Length aligns with UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS.
+ * Rolling 4-week Monday–Sunday windows (current week + previous 3 weeks) anchored
+ * to demo current date (2 Ara 2026) in Europe/Istanbul.
  */
 export const ROLLING_WEEK_WINDOWS: readonly RollingWeekWindow[] = Object.freeze(
   [
@@ -317,7 +318,7 @@ export const ROLLING_WEEK_WINDOWS: readonly RollingWeekWindow[] = Object.freeze(
       startDateKey: "2026-11-09",
       endDateKey: "2026-11-15",
     },
-  ].slice(0, UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS)
+  ].slice(0, DEPARTMENT_WEEKLY_ATTENDANCE_WINDOW_WEEKS)
 );
 
 /**
@@ -334,6 +335,7 @@ export function buildWeeklyReportFromAttendance(params: {
   totalMembers: number;
   authorizedRecords: readonly EnrichedAttendanceRecord[];
   minDurationMinutes?: number | null;
+  lookupAssignment?: MemberAssignmentLookup;
 }): WeeklyAttendanceReport {
   const minMinutes =
     params.minDurationMinutes !== undefined
@@ -454,8 +456,9 @@ export function buildWeeklyReportFromAttendance(params: {
     (sum, row) => sum + row.attendanceDayCount,
     0
   );
+  const resolveAssignment = params.lookupAssignment ?? getMemberAssignment;
   const hasMultiUnitOverlap = memberSummaries.some(
-    (row) => getMemberAssignment(row.memberId).unitIds.length > 1
+    (row) => resolveAssignment(row.memberId).unitIds.length > 1
   );
 
   return {

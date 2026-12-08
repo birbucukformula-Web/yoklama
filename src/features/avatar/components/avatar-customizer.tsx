@@ -142,7 +142,7 @@ export function AvatarCustomizer() {
         </CardContent>
       </Card>
 
-      {IS_DEMO_MODE && (
+      {IS_DEMO_MODE && activeAccount && (
         <p className="text-center text-xs text-muted-foreground">
           Demo Önizleme ({activeAccount.fullName}): &ldquo;Devam Et&rdquo;
           seçilen başlangıç avatarını aktif demo hesabına uygular ve{" "}

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/src/components/shared/theme-toggle";
 import {
   captainNavigation,
+  departmentWorkspaceNavItem,
   getPageTitle,
   memberNavigation,
 } from "@/src/config/navigation";
@@ -31,7 +32,9 @@ export function AppNavbar({
   const pathname = usePathname();
   const { activeAccount, savedAvatar, coinBalance } = useMemberAvatar();
   const navItems =
-    variant === "captain" ? captainNavigation : memberNavigation;
+    variant === "captain"
+      ? captainNavigation
+      : [...memberNavigation, departmentWorkspaceNavItem];
   const pageTitle = getPageTitle(
     pathname,
     navItems,
@@ -86,7 +89,7 @@ export function AppNavbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 min-[375px]:gap-1.5 sm:gap-2.5">
-        {variant === "member" && (
+        {variant === "member" && activeAccount && (
           <div
             aria-label={`Kişisel coin bakiyesi: ${coinBalance} (örnek veri)`}
             title="Örnek coin bakiyesi"
@@ -102,14 +105,14 @@ export function AppNavbar({
         <NotificationPanel variant={variant} />
 
         <div
-          aria-label={`Aktif hesap: ${activeAccount.fullName}`}
+          aria-label={`Aktif hesap: ${activeAccount?.fullName ?? "Oturum Açılmadı"}`}
           className="flex items-center gap-2 rounded-lg border border-border bg-background px-1.5 py-1 min-[375px]:px-2"
         >
           <div className="size-7 shrink-0 overflow-hidden rounded-full border border-border bg-accent/60 p-0.5">
             <AvatarPreview config={savedAvatar} frameless />
           </div>
           <span className="hidden max-w-28 truncate text-sm font-medium text-foreground md:inline">
-            {activeAccount.fullName}
+            {activeAccount?.fullName ?? "Oturum Açılmadı"}
           </span>
         </div>
       </div>

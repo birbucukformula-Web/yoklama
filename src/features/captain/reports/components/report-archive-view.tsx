@@ -29,12 +29,14 @@ import { getRoleLabel } from "@/src/features/organization/data/mock-organization
 import {
   canViewArchivedReport,
   getAuthorizedScopeLabel,
+  getCaptainCapabilities,
   resolveEffectiveCaptainViewer,
 } from "@/src/features/organization/utils/access-scope";
 
 export function ReportArchiveView() {
   const { activeAccount } = useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const capabilities = getCaptainCapabilities(viewer);
   const scopeLabel = getAuthorizedScopeLabel(viewer);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -161,6 +163,10 @@ export function ReportArchiveView() {
     } finally {
       setBusyActionKey(null);
     }
+  }
+
+  if (!viewer || !capabilities.canViewPdfArchive) {
+    return null;
   }
 
   return (
@@ -290,10 +296,9 @@ export function ReportArchiveView() {
       />
 
       <p className="text-xs text-muted-foreground">
-        Not: Yalnızca yetkili organizasyon kapsamınız ({scopeLabel}) için
-        erişilebilir olan sabit örnek anlık görüntüler listelenir. Takım geneli
-        arşiv belgeleri yalnızca Takım Kaptanına açıktır; gerçek yetkilendirme
-        ve özel dosya depolama backend aşamalarında uygulanacaktır.
+        Not: Arşivlenmiş aylık PDF raporları ve geçmiş departman anlık
+        görüntüleri yalnızca Takım Kaptanına açıktır; gerçek yetkilendirme ve
+        özel dosya depolama backend aşamalarında uygulanacaktır.
       </p>
     </div>
   );

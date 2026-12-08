@@ -258,5 +258,5 @@ function AvatarEditorInner() {
 
 export function AvatarEditor() {
   const { activeAccount } = useMemberAvatar();
-  return <AvatarEditorInner key={activeAccount.id} />;
+  return <AvatarEditorInner key={activeAccount?.id ?? "guest"} />;
 }

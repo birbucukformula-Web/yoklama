@@ -65,11 +65,12 @@ export function WorkshopView() {
 
   const isCurrentUserActiveInScene =
     previewMode === "active" &&
+    Boolean(activeAccount) &&
     isCurrentUserCheckedIn &&
-    visibleMembers.some((member) => member.id === activeAccount.id);
+    visibleMembers.some((member) => member.id === activeAccount?.id);
 
   function handleLocateMyAvatar() {
-    if (!isCurrentUserActiveInScene) {
+    if (!isCurrentUserActiveInScene || !activeAccount) {
       return;
     }
 
@@ -114,7 +115,7 @@ export function WorkshopView() {
           <WorkshopScene
             members={visibleMembers}
             status={status}
-            currentUserId={activeAccount.id}
+            currentUserId={activeAccount?.id}
             isCurrentUserHighlighted={isLocatingSelf}
           />
         </div>
@@ -122,7 +123,7 @@ export function WorkshopView() {
         <WorkshopInfoPanel
           session={session}
           members={visibleMembers}
-          currentUserId={activeAccount.id}
+          currentUserId={activeAccount?.id}
           isCurrentUserActiveInScene={isCurrentUserActiveInScene}
           onLocateMyAvatar={handleLocateMyAvatar}
           locateFeedback={locateFeedback}

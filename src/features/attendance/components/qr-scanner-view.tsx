@@ -138,7 +138,7 @@ export function QrScannerView() {
         <>
           <QrScannerFrame />
 
-          {IS_DEMO_MODE && (
+          {IS_DEMO_MODE && activeAccount && (
             <Card className="border border-dashed border-primary/35 bg-card py-0 ring-0">
               <CardContent className="space-y-3 p-4">
                 <div className="space-y-1">

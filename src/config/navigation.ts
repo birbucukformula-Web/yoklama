@@ -165,6 +165,12 @@ export const captainPanelNavItem: NavItem = {
   icon: Shield,
 };
 
+export const departmentWorkspaceNavItem: NavItem = {
+  title: "Departmanım",
+  href: "/department",
+  icon: Users,
+};
+
 export function isNavItemActive(
   pathname: string,
   item: NavItem,

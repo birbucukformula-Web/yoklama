@@ -5,35 +5,71 @@ import {
   ROLE_HIERARCHY_RANK,
   getDepartmentName,
   getMemberAssignment,
-  getUnitName,
   isCaptainRole,
 } from "@/src/features/organization/data/mock-organization";
 import type {
   AccessViewer,
+  AccountDeactivationSource,
   CaptainCapabilities,
   MemberOrganizationAssignment,
   OrganizationDepartment,
   OrganizationUnit,
 } from "@/src/features/organization/types/organization";
 
-const DEFAULT_STATIC_TEAM_CAPTAIN_VIEWER: AccessViewer = {
-  id: "member-ayse",
-  role: "team_captain",
-  departmentId: "dept-organizasyon-ornek",
-  unitIds: [],
-  managedUnitId: null,
-  managedDepartmentId: null,
-};
+export type MemberAssignmentLookup = (
+  memberId: string
+) => MemberOrganizationAssignment;
 
 /**
- * In demo mode, strictly enforces the active demo account's role and scope.
- * In normal production builds (before Phase 05 auth), falls back to a read-only
- * team_captain preview viewer so static captain routes render cleanly.
+ * Validates that a viewer is present, active, and holds a canonical 3-role identity.
+ * Missing, invalid, or inactive viewers fail closed and receive zero privileges.
+ */
+export function isActiveAuthorizedViewer(
+  viewer: AccessViewer | null | undefined
+): viewer is AccessViewer {
+  if (!viewer || !viewer.id) {
+    return false;
+  }
+
+  if (viewer.accountStatus !== "active") {
+    return false;
+  }
+
+  if (
+    viewer.role !== "member" &&
+    viewer.role !== "department_captain" &&
+    viewer.role !== "team_captain"
+  ) {
+    return false;
+  }
+
+  if (viewer.role === "department_captain" && !viewer.managedDepartmentId) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Resolves the effective frontend viewer for management and scoped surfaces.
+ *
+ * FAIL-CLOSED BEHAVIOR:
+ * - In demo mode (local development or explicit NEXT_PUBLIC_DEMO_MODE="true"):
+ *   returns the active demo viewer only if valid and active; otherwise null.
+ * - In normal production builds (before Phase 05 real auth):
+ *   ALWAYS returns null (unauthenticated). Never falls back to a synthetic captain.
+ *
+ * NOTE: Frontend access helpers are UI flow guards only and do NOT provide real
+ * backend authorization. Server-side session verification and PostgreSQL RLS are
+ * required in Phases 04–05.
  */
 export function resolveEffectiveCaptainViewer(
-  activeAccount: AccessViewer
-): AccessViewer {
-  return IS_DEMO_MODE ? activeAccount : DEFAULT_STATIC_TEAM_CAPTAIN_VIEWER;
+  activeAccount: AccessViewer | null | undefined
+): AccessViewer | null {
+  if (!IS_DEMO_MODE) {
+    return null;
+  }
+  return isActiveAuthorizedViewer(activeAccount) ? activeAccount : null;
 }
 
 /**
@@ -56,10 +92,10 @@ export const PROVISIONAL_MIN_ATTENDANCE_DAY_MINUTES: number | null = null;
 export const PROVISIONAL_MIDNIGHT_CROSSING_POLICY = "check_in_day" as const;
 
 /**
- * Provisional rolling access window for unit captains' weekly reports.
- * Kept centralized so it can be adjusted cleanly after team confirmation.
+ * Rolling weekly attendance window (current week + previous 3 weeks = 4 weeks)
+ * used for weekly day-based attendance views.
  */
-export const UNIT_CAPTAIN_WEEKLY_WINDOW_WEEKS = 4;
+export const DEPARTMENT_WEEKLY_ATTENDANCE_WINDOW_WEEKS = 4;
 
 /**
  * Neutral governance notices required on attendance reports.
@@ -73,18 +109,45 @@ export const MULTI_UNIT_DEDUPLICATION_NOTE =
 export const PROVISIONAL_DAY_CALCULATION_NOTE =
   "Geçici hesaplama kuralı (Europe/Istanbul): Geçerli bir katılım günü için minimum süre henüz belirlenmemiştir; tamamlanmış oturum içeren her takvim günü geçici olarak 1 katılım günü sayılır, aynı gündeki birden fazla oturum tek gün olarak hesaplanır ve gece yarısını aşan oturumlar geçici olarak giriş gününe yazılır. Bu rapor resmi yeterlilik veya disiplin kararı değildir.";
 
+const NO_CAPABILITIES: CaptainCapabilities = Object.freeze({
+  canAccessManagementPanel: false,
+  canAccessDepartmentWorkspace: false,
+  canManageDepartmentMembers: false,
+  canViewDepartmentWeeklyAttendance: false,
+  canViewDetailedAttendance: false,
+  canViewWeeklyReports: false,
+  canViewMonthlyReports: false,
+  canViewPdfArchive: false,
+  canManageGlobalQr: false,
+  canManageOrganization: false,
+  canViewAuditLogs: false,
+  canEditSystemSettings: false,
+});
+
 /**
- * Centralized frontend-only capability matrix by organizational role.
- * NOTE: Frontend scoping is strictly for demo clarity and is NOT real security.
- * Server-side authorization, RLS, and private report storage arrive in Phase 05+.
+ * Centralized frontend-only capability matrix for the three-role model:
+ * - member: member shell only; zero management capabilities.
+ * - department_captain: member shell + dedicated /department workspace (REV.04);
+ *   zero /captain/* management panel access.
+ * - team_captain: member shell + full /captain/* management panel; does not use /department.
+ *
+ * NOTE: Frontend scoping is strictly for demo/UI clarity and is NOT real security.
+ * Server-side authorization, RLS, and private report storage arrive in Phases 04–05.
  */
 export function getCaptainCapabilities(
-  viewer: AccessViewer
+  viewer: AccessViewer | null | undefined
 ): CaptainCapabilities {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return NO_CAPABILITIES;
+  }
+
   switch (viewer.role) {
     case "team_captain":
       return {
         canAccessManagementPanel: true,
+        canAccessDepartmentWorkspace: false,
+        canManageDepartmentMembers: false,
+        canViewDepartmentWeeklyAttendance: false,
         canViewDetailedAttendance: true,
         canViewWeeklyReports: true,
         canViewMonthlyReports: true,
@@ -94,34 +157,13 @@ export function getCaptainCapabilities(
         canViewAuditLogs: true,
         canEditSystemSettings: true,
       };
-    case "department_captain":
-      return {
-        canAccessManagementPanel: true,
-        canViewDetailedAttendance: false,
-        canViewWeeklyReports: true,
-        canViewMonthlyReports: true,
-        canViewPdfArchive: true,
-        canManageGlobalQr: false,
-        canManageOrganization: false,
-        canViewAuditLogs: false,
-        canEditSystemSettings: false,
-      };
-    case "unit_captain":
-      return {
-        canAccessManagementPanel: true,
-        canViewDetailedAttendance: false,
-        canViewWeeklyReports: true,
-        canViewMonthlyReports: false,
-        canViewPdfArchive: false,
-        canManageGlobalQr: false,
-        canManageOrganization: false,
-        canViewAuditLogs: false,
-        canEditSystemSettings: false,
-      };
-    case "member":
-    default:
+    case "department_captain": {
+      const hasManagedDept = viewer.managedDepartmentId !== null;
       return {
         canAccessManagementPanel: false,
+        canAccessDepartmentWorkspace: hasManagedDept,
+        canManageDepartmentMembers: hasManagedDept,
+        canViewDepartmentWeeklyAttendance: hasManagedDept,
         canViewDetailedAttendance: false,
         canViewWeeklyReports: false,
         canViewMonthlyReports: false,
@@ -131,14 +173,30 @@ export function getCaptainCapabilities(
         canViewAuditLogs: false,
         canEditSystemSettings: false,
       };
+    }
+    case "member":
+    default:
+      return NO_CAPABILITIES;
   }
 }
 
+const TEAM_CAPTAIN_ROUTE_PREFIXES = [
+  "/captain/members",
+  "/captain/attendance",
+  "/captain/qr",
+  "/captain/reports/archive",
+  "/captain/reports",
+  "/captain/audit-logs",
+  "/captain/settings",
+] as const;
+
 /**
  * Checks whether the active viewer may enter a specific /captain/* route.
+ * Strictly restricted to active team_captain accounts.
+ * Ordinary members, department captains, inactive users, and null viewers are denied.
  */
 export function canAccessCaptainRoute(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   pathname: string
 ): boolean {
   const caps = getCaptainCapabilities(viewer);
@@ -149,38 +207,34 @@ export function canAccessCaptainRoute(
   if (pathname === "/captain" || pathname === "/captain/") {
     return true;
   }
-  if (pathname.startsWith("/captain/members")) {
-    return true;
-  }
-  if (pathname.startsWith("/captain/attendance")) {
-    return caps.canViewDetailedAttendance;
-  }
-  if (pathname.startsWith("/captain/qr")) {
-    return true; // Global renewal action itself is restricted to team_captain
-  }
-  if (pathname.startsWith("/captain/reports/archive")) {
-    return caps.canViewPdfArchive;
-  }
-  if (pathname.startsWith("/captain/reports")) {
-    return caps.canViewWeeklyReports || caps.canViewMonthlyReports;
-  }
-  if (pathname.startsWith("/captain/audit-logs")) {
-    return caps.canViewAuditLogs;
-  }
-  if (pathname.startsWith("/captain/settings")) {
-    return caps.canEditSystemSettings;
-  }
 
-  return false;
+  return TEAM_CAPTAIN_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+/**
+ * Checks whether the active viewer may enter the /department workspace (REV.04 foundation).
+ * Exclusively restricted to active department_captain accounts with a managedDepartmentId.
+ */
+export function canAccessDepartmentRoute(
+  viewer: AccessViewer | null | undefined
+): boolean {
+  const caps = getCaptainCapabilities(viewer);
+  return caps.canAccessDepartmentWorkspace;
 }
 
 /**
  * Checks whether a viewer may view a target member's organizational roster entry.
  */
 export function canViewMemberInRoster(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   target: MemberOrganizationAssignment
 ): boolean {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return false;
+  }
+
   if (viewer.role === "team_captain") {
     return true;
   }
@@ -192,30 +246,51 @@ export function canViewMemberInRoster(
     );
   }
 
-  if (viewer.role === "unit_captain") {
-    return (
-      viewer.managedUnitId !== null &&
-      target.unitIds.includes(viewer.managedUnitId)
-    );
-  }
-
   return false;
 }
 
 /**
+ * Checks whether a department_captain may view/manage an ordinary member inside
+ * the /department workspace (Üyeler tab, summary counts, and Yoklama grid).
+ * Strictly excludes peer captains, team captains, self, and other departments.
+ */
+export function canViewDepartmentManageableMember(
+  viewer: AccessViewer | null | undefined,
+  target: MemberOrganizationAssignment
+): boolean {
+  if (
+    !isActiveAuthorizedViewer(viewer) ||
+    viewer.role !== "department_captain" ||
+    viewer.managedDepartmentId === null
+  ) {
+    return false;
+  }
+
+  if (viewer.id === target.memberId) {
+    return false;
+  }
+
+  return (
+    target.departmentId === viewer.managedDepartmentId &&
+    target.role === "member"
+  );
+}
+
+/**
  * Enforces organizational scope AND captain-level attendance privacy:
- * - Member: cannot view other members' attendance records.
- * - Unit Captain: ONLY non-captain regular members in their managed unit (and self).
- *   Peer unit captains (even sharing a unit!), department captains, and team captains
- *   are strictly excluded.
- * - Department Captain: members AND unit captains within their managed department (and self).
- *   Peer department captains, other departments, and team captains are strictly excluded.
+ * - Unauthenticated / inactive / member: cannot view other members' attendance records.
+ * - Department Captain: ordinary members within their managed department (and self);
+ *   peer department captains, other departments, and team captains are strictly excluded.
  * - Team Captain: all team members and captains.
  */
 export function canViewMemberAttendance(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   target: MemberOrganizationAssignment
 ): boolean {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return false;
+  }
+
   if (viewer.role === "member") {
     return false;
   }
@@ -224,8 +299,6 @@ export function canViewMemberAttendance(
     return true;
   }
 
-  // Never allow viewing higher-level or peer-level captains' personal attendance
-  // (except viewing one's own record if within scope).
   const isSelf = viewer.id === target.memberId;
   if (!isSelf && isCaptainRole(target.role)) {
     if (ROLE_HIERARCHY_RANK[target.role] >= ROLE_HIERARCHY_RANK[viewer.role]) {
@@ -240,32 +313,30 @@ export function canViewMemberAttendance(
     );
   }
 
-  if (viewer.role === "unit_captain") {
-    return (
-      viewer.managedUnitId !== null &&
-      target.unitIds.includes(viewer.managedUnitId)
-    );
-  }
-
   return false;
 }
 
 /**
- * Convenience overload accepting a memberId directly.
+ * Convenience overload accepting a memberId and optional live roster assignment lookup.
  */
 export function canViewMemberIdAttendance(
-  viewer: AccessViewer,
-  targetMemberId: string
+  viewer: AccessViewer | null | undefined,
+  targetMemberId: string,
+  lookupAssignment: MemberAssignmentLookup = getMemberAssignment
 ): boolean {
-  return canViewMemberAttendance(viewer, getMemberAssignment(targetMemberId));
+  return canViewMemberAttendance(viewer, lookupAssignment(targetMemberId));
 }
 
 /**
  * Returns departments the viewer is authorized to inspect/filter in management screens.
  */
 export function getAuthorizedDepartments(
-  viewer: AccessViewer
+  viewer: AccessViewer | null | undefined
 ): readonly OrganizationDepartment[] {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return [];
+  }
+
   if (viewer.role === "team_captain") {
     return MOCK_DEPARTMENTS;
   }
@@ -276,10 +347,6 @@ export function getAuthorizedDepartments(
     );
   }
 
-  if (viewer.role === "unit_captain") {
-    return MOCK_DEPARTMENTS.filter((dept) => dept.id === viewer.departmentId);
-  }
-
   return [];
 }
 
@@ -287,9 +354,13 @@ export function getAuthorizedDepartments(
  * Returns units the viewer is authorized to inspect/filter.
  */
 export function getAuthorizedUnits(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   departmentIdFilter?: string
 ): readonly OrganizationUnit[] {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return [];
+  }
+
   if (viewer.role === "team_captain") {
     if (departmentIdFilter && departmentIdFilter !== "all") {
       return MOCK_UNITS.filter(
@@ -305,78 +376,108 @@ export function getAuthorizedUnits(
     );
   }
 
-  if (viewer.role === "unit_captain" && viewer.managedUnitId) {
-    return MOCK_UNITS.filter((unit) => unit.id === viewer.managedUnitId);
-  }
-
   return [];
 }
 
 /**
  * Human-readable Turkish label describing the viewer's authorized scope.
  */
-export function getAuthorizedScopeLabel(viewer: AccessViewer): string {
+export function getAuthorizedScopeLabel(
+  viewer: AccessViewer | null | undefined
+): string {
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return "Yetkisiz";
+  }
+
   if (viewer.role === "team_captain") {
     return "Tüm Takım";
   }
   if (viewer.role === "department_captain" && viewer.managedDepartmentId) {
     return `${getDepartmentName(viewer.managedDepartmentId)} Departmanı`;
   }
-  if (viewer.role === "unit_captain" && viewer.managedUnitId) {
-    return `${getDepartmentName(viewer.departmentId)} / ${getUnitName(viewer.managedUnitId)} Birimi`;
-  }
   return "Kişisel Görünüm";
 }
 
 /**
  * Checks whether a viewer can view a scoped archived PDF report.
- * - Unit captains: never allowed monthly PDF archive access.
- * - Department captains: ONLY department-scoped archives matching their managed department.
- * - Team captains: all team-scoped and department-scoped archives.
+ * Under Revision v1.2, report archives (including historical department snapshots
+ * and restricted legacy duration archives) are accessible ONLY to team_captain.
  */
 export function canViewArchivedReport(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   archiveScope: {
     scopeType: "team" | "department";
     departmentId: string | null;
     isLegacyRestricted?: boolean;
   }
 ): boolean {
-  // Incompatible legacy duration-based archives are restricted:
-  // hidden from unit/department captains; visible only as restricted metadata to team_captain.
-  if (archiveScope.isLegacyRestricted) {
-    return viewer.role === "team_captain";
+  if (!isActiveAuthorizedViewer(viewer)) {
+    return false;
   }
 
-  if (viewer.role === "team_captain") {
-    return true;
-  }
-
-  if (viewer.role === "department_captain") {
-    return (
-      archiveScope.scopeType === "department" &&
-      viewer.managedDepartmentId !== null &&
-      archiveScope.departmentId === viewer.managedDepartmentId
-    );
-  }
-
-  return false;
+  void archiveScope;
+  return viewer.role === "team_captain";
 }
 
 /**
- * Checks whether the viewer may edit/manage a target member's role or assignment.
- * Only team_captain has organization/role management preview, and self-promotion
+ * Checks whether the viewer may edit/manage a target member's role or organization assignment.
+ * Only team_captain has team-wide organization/role management, and self-modification
  * or editing equal/higher roles is strictly blocked.
  */
 export function canModifyMemberOrganization(
-  viewer: AccessViewer,
+  viewer: AccessViewer | null | undefined,
   target: MemberOrganizationAssignment
 ): boolean {
-  if (viewer.role !== "team_captain") {
+  if (!isActiveAuthorizedViewer(viewer) || viewer.role !== "team_captain") {
     return false;
   }
   if (viewer.id === target.memberId) {
-    return false; // Prevent self-modification / self-promotion
+    return false;
   }
   return ROLE_HIERARCHY_RANK[target.role] < ROLE_HIERARCHY_RANK[viewer.role];
+}
+
+/**
+ * Checks whether a department_captain may manage a target member (unit updates or
+ * activation/deactivation) within their own department.
+ * - Blocks self-modification/self-deactivation.
+ * - Blocks cross-department management.
+ * - Blocks managing any captain account (ordinary members only).
+ * - Blocks overriding a security-related deactivation performed by a team_captain.
+ */
+export function canDepartmentCaptainManageMember(
+  viewer: AccessViewer | null | undefined,
+  target: MemberOrganizationAssignment & {
+    readonly deactivationSource?: AccountDeactivationSource;
+  },
+  action: "update_units" | "activate" | "deactivate"
+): boolean {
+  if (
+    !isActiveAuthorizedViewer(viewer) ||
+    viewer.role !== "department_captain" ||
+    viewer.managedDepartmentId === null
+  ) {
+    return false;
+  }
+
+  if (viewer.id === target.memberId) {
+    return false;
+  }
+
+  if (target.role !== "member") {
+    return false;
+  }
+
+  if (target.departmentId !== viewer.managedDepartmentId) {
+    return false;
+  }
+
+  if (
+    action === "activate" &&
+    target.deactivationSource === "team_captain_security"
+  ) {
+    return false;
+  }
+
+  return true;
 }

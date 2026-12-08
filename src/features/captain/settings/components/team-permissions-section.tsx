@@ -1,23 +1,30 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { Shield, Users } from "lucide-react";
 import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
-import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
+import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import {
   getDepartmentName,
   getRoleLabel,
   isCaptainRole,
 } from "@/src/features/organization/data/mock-organization";
 
-const CAPTAIN_MEMBERS = MOCK_CAPTAIN_MEMBERS.filter((member) =>
-  isCaptainRole(member.role)
-).sort((a, b) => a.fullName.localeCompare(b.fullName, "tr-TR"));
-
 export function TeamPermissionsSection() {
+  const { authorizedRoster } = useMemberAvatar();
+
+  const captainMembers = useMemo(
+    () =>
+      authorizedRoster
+        .filter((member) => isCaptainRole(member.role))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr-TR")),
+    [authorizedRoster]
+  );
+
   return (
     <Card className="border border-border bg-card ring-0">
       <CardHeader className="pb-2">
@@ -49,37 +56,26 @@ export function TeamPermissionsSection() {
             />
             <div className="space-y-1">
               <p className="font-semibold">
-                Tek Hesaplı 4 Rol &amp; Organizasyon Hiyerarşisi
+                Tek Hesaplı 3 Rol &amp; Organizasyon Hiyerarşisi
               </p>
               <p>
                 Yoklama&apos;da <strong>Takım → Departman → Birim → Üye</strong>{" "}
-                yapısı ve dört rol bulunur. Ayrı kaptan hesabı açılmaz; tüm
-                kaptan rolleri normal ekip üyesi özelliklerine erişmeye devam
-                eder.
+                yapısı ve üç uygulama rolü bulunur. Ayrı kaptan hesabı açılmaz;
+                tüm kaptan rolleri normal ekip üyesi özelliklerine erişmeye
+                devam eder.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1.5 rounded-xl border border-border bg-background p-3.5">
             <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground">
               Üye (member)
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Canlı atölye, QR yoklama, kişisel özet, avatar, mağaza, envanter
-              ve kişisel ayarlara erişir. Yönetim paneline erişemez.
-            </p>
-          </div>
-
-          <div className="space-y-1.5 rounded-xl border border-border bg-background p-3.5">
-            <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground">
-              Birim Kaptanı (unit_captain)
-            </span>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Sorumlu olduğu birimin haftalık gün bazlı katılım göstergelerini
-              görür; bireysel süreler, giriş-çıkış saatleri, aylık PDF arşivi ve
-              eş/üst kaptan kayıtları bu rolde kapalıdır.
+              ve kişisel ayarlara erişir. Yönetim ekranlarına erişemez.
             </p>
           </div>
 
@@ -88,9 +84,9 @@ export function TeamPermissionsSection() {
               Departman Kaptanı (department_captain)
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Departmanındaki tüm birimleri ve birimsiz üyeleri, haftalık ve
-              aylık gün bazlı raporları ve departman PDF arşivini görüntüler;
-              bireysel oturum süreleri standart raporlarda gösterilmez.
+              Normal üye arayüzünü kullanır. Sorumlu olduğu departmandaki
+              standart üyeleri ve son 4 haftalık gün bazlı katılımı yönetir;
+              takım kaptanı paneline ve rapor arşivine erişemez.
             </p>
           </div>
 
@@ -100,8 +96,9 @@ export function TeamPermissionsSection() {
             </span>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Tüm departman ve birimlere, takım geneli gün bazlı rapor ve PDF
-              arşivine, gerektiğinde ayrı detaylı oturum kayıtlarına, genel QR
-              yönetimine, işlem loglarına ve organizasyon yönetimine erişir.
+              arşivine, gerektiğinde denetimli detaylı oturum incelemesine,
+              genel QR yönetimine, işlem loglarına ve organizasyon yönetimine
+              erişir.
             </p>
           </div>
         </div>
@@ -109,15 +106,15 @@ export function TeamPermissionsSection() {
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs font-semibold text-foreground">
-              Yetkili Kaptanlar ({CAPTAIN_MEMBERS.length})
+              Yetkili Kaptanlar ({captainMembers.length})
             </h2>
             <span className="text-[11px] text-muted-foreground">
-              Salt okunur örnek liste
+              Ortak üye listesiyle senkronize
             </span>
           </div>
 
           <div className="divide-y divide-border rounded-xl border border-border bg-background">
-            {CAPTAIN_MEMBERS.map((captain) => (
+            {captainMembers.map((captain) => (
               <div
                 key={captain.id}
                 className="flex items-center justify-between gap-3 px-3.5 py-2.5"
@@ -152,7 +149,7 @@ export function TeamPermissionsSection() {
         <p className="text-xs text-muted-foreground">
           Güvenlik Notu: Herkese açık kayıt kapalıdır, kullanıcılar kendilerini
           terfi ettiremez ve alt düzey kaptanlar üst düzey rolleri düzenleyemez.
-          Gerçek kimlik doğrulama, yetkilendirme ve RLS Faz 05 aşamasında
+          Gerçek kimlik doğrulama, yetkilendirme ve RLS Faz 04–05 aşamalarında
           sunucu tarafında uygulanacaktır.
         </p>
       </CardContent>

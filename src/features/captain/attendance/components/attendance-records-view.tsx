@@ -7,23 +7,23 @@ import { AttendanceRecordsFilters } from "@/src/features/captain/attendance/comp
 import { AttendanceRecordsPagination } from "@/src/features/captain/attendance/components/attendance-records-pagination";
 import { AttendanceRecordsTable } from "@/src/features/captain/attendance/components/attendance-records-table";
 import type { AttendanceStatusFilter } from "@/src/features/captain/attendance/types/attendance-record";
-import {
-  getMemberAssignment,
-  getRoleLabel,
-} from "@/src/features/organization/data/mock-organization";
+import { getRoleLabel } from "@/src/features/organization/data/mock-organization";
 import {
   canViewMemberIdAttendance,
   getAuthorizedDepartments,
   getAuthorizedScopeLabel,
   getAuthorizedUnits,
+  getCaptainCapabilities,
   resolveEffectiveCaptainViewer,
 } from "@/src/features/organization/utils/access-scope";
 
 const PAGE_SIZE = 10;
 
 export function AttendanceRecordsView() {
-  const { activeAccount, attendanceRecords } = useMemberAvatar();
+  const { activeAccount, attendanceRecords, getCanonicalAssignment } =
+    useMemberAvatar();
   const viewer = resolveEffectiveCaptainViewer(activeAccount);
+  const capabilities = getCaptainCapabilities(viewer);
   const scopeLabel = getAuthorizedScopeLabel(viewer);
 
   const authorizedDepartments = useMemo(
@@ -39,13 +39,11 @@ export function AttendanceRecordsView() {
   const [unitFilter, setUnitFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Clamp filters to viewer's authorized scope so manipulated selections cannot leak data
-  const effectiveDepartmentId =
-    viewer.role === "team_captain"
-      ? authorizedDepartments.some((d) => d.id === departmentFilter)
-        ? departmentFilter
-        : "all"
-      : viewer.managedDepartmentId ?? viewer.departmentId;
+  const effectiveDepartmentId = authorizedDepartments.some(
+    (d) => d.id === departmentFilter
+  )
+    ? departmentFilter
+    : "all";
 
   const authorizedUnits = useMemo(
     () => getAuthorizedUnits(viewer, effectiveDepartmentId),
@@ -62,9 +60,13 @@ export function AttendanceRecordsView() {
   const authorizedRecords = useMemo(
     () =>
       attendanceRecords.filter((record) =>
-        canViewMemberIdAttendance(viewer, record.memberId)
+        canViewMemberIdAttendance(
+          viewer,
+          record.memberId,
+          getCanonicalAssignment
+        )
       ),
-    [attendanceRecords, viewer]
+    [attendanceRecords, getCanonicalAssignment, viewer]
   );
 
   const availableDates = useMemo(
@@ -82,11 +84,11 @@ export function AttendanceRecordsView() {
     normalizedQuery.length > 0 ||
     selectedDate !== "all" ||
     statusFilter !== "all" ||
-    (viewer.role === "team_captain" && effectiveDepartmentId !== "all") ||
+    effectiveDepartmentId !== "all" ||
     effectiveUnitId !== "all";
 
   const filteredRecords = authorizedRecords.filter((record) => {
-    const assignment = getMemberAssignment(record.memberId);
+    const assignment = getCanonicalAssignment(record.memberId);
 
     if (
       effectiveDepartmentId !== "all" &&
@@ -139,6 +141,10 @@ export function AttendanceRecordsView() {
     setCurrentPage(1);
   }
 
+  if (!viewer || !capabilities.canAccessManagementPanel) {
+    return null;
+  }
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -147,7 +153,7 @@ export function AttendanceRecordsView() {
             Yoklama Kayıtları
           </h1>
           <p className="text-sm text-muted-foreground">
-            Yetkili kapsamınız dahilindeki detaylı atölye yoklama kayıtları.
+            Yetkili kapsamınız dahilindeki atölye yoklama kayıtları.
           </p>
         </div>
 
@@ -161,34 +167,32 @@ export function AttendanceRecordsView() {
 
       {/* Authorized Department & Unit Scope Filters */}
       <div className="flex flex-wrap items-center gap-2.5">
-        {viewer.role === "team_captain" && (
-          <div className="relative w-full sm:w-52">
-            <label htmlFor="attendance-dept-filter" className="sr-only">
-              Departmana göre filtrele
-            </label>
-            <select
-              id="attendance-dept-filter"
-              value={effectiveDepartmentId}
-              onChange={(event) => {
-                setDepartmentFilter(event.target.value);
-                setUnitFilter("all");
-                setCurrentPage(1);
-              }}
-              className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <option value="all">Tüm Departmanlar</option>
-              {authorizedDepartments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </div>
-        )}
+        <div className="relative w-full sm:w-52">
+          <label htmlFor="attendance-dept-filter" className="sr-only">
+            Departmana göre filtrele
+          </label>
+          <select
+            id="attendance-dept-filter"
+            value={effectiveDepartmentId}
+            onChange={(event) => {
+              setDepartmentFilter(event.target.value);
+              setUnitFilter("all");
+              setCurrentPage(1);
+            }}
+            className="h-9 w-full appearance-none rounded-lg border border-border bg-card pr-8 pl-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <option value="all">Tüm Departmanlar</option>
+            {authorizedDepartments.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </div>
 
         <div className="relative w-full sm:w-52">
           <label htmlFor="attendance-unit-filter" className="sr-only">

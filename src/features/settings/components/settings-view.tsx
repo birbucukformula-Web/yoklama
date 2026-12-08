@@ -12,9 +12,9 @@ export function SettingsView() {
   const { activeAccount, savedAvatar } = useMemberAvatar();
 
   const accountInfo: MockMemberAccountInfo = {
-    fullName: activeAccount.fullName,
-    email: activeAccount.email,
-    roleLabel: activeAccount.roleLabel,
+    fullName: activeAccount?.fullName ?? "Oturum Açılmadı",
+    email: activeAccount?.email ?? "—",
+    roleLabel: activeAccount?.roleLabel ?? "Misafir",
   };
 
   return (

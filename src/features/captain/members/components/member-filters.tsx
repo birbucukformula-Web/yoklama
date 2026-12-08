@@ -10,7 +10,6 @@ import type {
 const ROLE_OPTIONS: { value: MemberRoleFilter; label: string }[] = [
   { value: "all", label: "Tüm Roller" },
   { value: "member", label: "Üye" },
-  { value: "unit_captain", label: "Birim Kaptanı" },
   { value: "department_captain", label: "Departman Kaptanı" },
   { value: "team_captain", label: "Takım Kaptanı" },
 ];
