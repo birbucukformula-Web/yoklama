@@ -12,8 +12,9 @@ interface RecentAttendanceProps {
 }
 
 /**
- * Team-captain overview table of recent check-in/check-out status.
- * Intentionally excludes individual attendance durations in standard captain dashboards.
+ * Team-captain routine overview of today's day-level participation status.
+ * Privacy-focused: excludes check-in/check-out timestamps and session durations;
+ * detailed session timestamps are available only via audited inspection in /captain/attendance.
  */
 export function RecentAttendance({ records }: RecentAttendanceProps) {
   return (
@@ -21,27 +22,25 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
       <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
         <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
           <ClipboardCheck className="size-4 text-primary" aria-hidden="true" />
-          <span>Son Yoklama Hareketleri</span>
+          <span>Günlük Katılım Özeti</span>
         </CardTitle>
         <Link
           href="/captain/attendance"
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary transition-opacity hover:opacity-80"
         >
-          <span>Detaylı Kayıtlar</span>
+          <span>Yoklama Kayıtları</span>
           <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </CardHeader>
 
       <CardContent className="pt-2">
-        {/* Desktop & tablet readable table (no individual duration column) */}
+        {/* Desktop & tablet day-based summary table (no timestamps or durations) */}
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-border text-muted-foreground">
                 <th className="py-2.5 pr-3 font-medium">Üye</th>
                 <th className="px-3 py-2.5 font-medium">Tarih</th>
-                <th className="px-3 py-2.5 font-medium">Giriş</th>
-                <th className="px-3 py-2.5 font-medium">Çıkış</th>
                 <th className="py-2.5 pl-3 text-right font-medium">Durum</th>
               </tr>
             </thead>
@@ -62,12 +61,6 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                     <td className="px-3 py-2.5 text-muted-foreground">
                       {record.attendanceDate}
                     </td>
-                    <td className="px-3 py-2.5 font-medium tabular-nums">
-                      {record.checkInTime}
-                    </td>
-                    <td className="px-3 py-2.5 text-muted-foreground tabular-nums">
-                      {record.checkOutTime ?? "—"}
-                    </td>
                     <td className="py-2.5 pl-3 text-right">
                       <span
                         className={cn(
@@ -77,7 +70,7 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
                             : "border-border bg-muted text-muted-foreground"
                         )}
                       >
-                        {isActive ? "Atölyede" : "Çıkış Yaptı"}
+                        {isActive ? "Aktif Oturum" : "Tamamlandı"}
                       </span>
                     </td>
                   </tr>
@@ -87,7 +80,7 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
           </table>
         </div>
 
-        {/* Mobile stacked list — prevents horizontal overflow at 320px/375px */}
+        {/* Mobile stacked list — day-level status only, prevents horizontal overflow */}
         <div className="divide-y divide-border md:hidden">
           {records.map((record) => {
             const isActive = record.status === "active";
@@ -95,48 +88,31 @@ export function RecentAttendance({ records }: RecentAttendanceProps) {
             return (
               <div
                 key={record.id}
-                className="space-y-2 py-3 first:pt-1 last:pb-1"
+                className="flex items-center justify-between gap-2 py-3 first:pt-1 last:pb-1"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="size-7 shrink-0">
-                      <AvatarPreview config={record.avatar} frameless />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {record.fullName}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {record.attendanceDate}
-                      </p>
-                    </div>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="size-7 shrink-0">
+                    <AvatarPreview config={record.avatar} frameless />
                   </div>
-                  <span
-                    className={cn(
-                      "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
-                      isActive
-                        ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300"
-                        : "border-border bg-muted text-muted-foreground"
-                    )}
-                  >
-                    {isActive ? "Atölyede" : "Çıkış Yaptı"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-[11px]">
-                  <div>
-                    <p className="text-muted-foreground">Giriş</p>
-                    <p className="font-medium text-foreground tabular-nums">
-                      {record.checkInTime}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {record.fullName}
                     </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Çıkış</p>
-                    <p className="font-medium text-foreground tabular-nums">
-                      {record.checkOutTime ?? "—"}
+                    <p className="text-[11px] text-muted-foreground">
+                      {record.attendanceDate}
                     </p>
                   </div>
                 </div>
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                    isActive
+                      ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/15 dark:text-emerald-300"
+                      : "border-border bg-muted text-muted-foreground"
+                  )}
+                >
+                  {isActive ? "Aktif Oturum" : "Tamamlandı"}
+                </span>
               </div>
             );
           })}

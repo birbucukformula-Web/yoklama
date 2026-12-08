@@ -300,7 +300,7 @@ export const MOCK_WORKSHOP_SESSIONS: Record<
     title: "Aktif Oturum Bulunmuyor",
     timeRange: null,
     summary:
-      "Atölye şu anda kapalı. Yaklaşan çalışmalar takviminden sonraki oturumları görebilirsin.",
+      "Atölye şu anda kapalı. Yeni bir çalışma başladığında QR yoklama aktif olur.",
   },
 };
 

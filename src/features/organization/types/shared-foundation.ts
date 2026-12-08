@@ -71,4 +71,30 @@ export interface RosterMutationOutcome<T = undefined> {
   readonly data?: T;
 }
 
+export interface InspectAttendanceDetailsInput {
+  readonly targetMemberId: string;
+  readonly dateKey: string;
+  readonly note?: string;
+}
+
+export interface CorrectAttendanceRecordInput {
+  readonly recordId: string;
+  readonly checkInTime: string;
+  readonly checkOutTime: string | null;
+  readonly checkOutNextDay?: boolean;
+  readonly nextStatus: Extract<
+    AttendanceRecordStatus,
+    "completed" | "needs_review"
+  >;
+  readonly reason: string;
+}
+
+export interface ResolveCorrectionRequestInput {
+  readonly requestId: string;
+  readonly decision: "approved" | "rejected";
+  readonly resolutionReason: string;
+  /** Required when decision === "approved" to apply the validated attendance update. */
+  readonly correction?: Omit<CorrectAttendanceRecordInput, "reason">;
+}
+
 export type ResolvedDeactivationSource = AccountDeactivationSource;

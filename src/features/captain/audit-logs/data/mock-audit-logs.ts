@@ -11,6 +11,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditActionType, string> = {
   member_status_updated: "Durum Güncelleme",
   attendance_detail_accessed: "Detaylı Kayıt İnceleme",
   attendance_corrected: "Yoklama Düzeltme",
+  attendance_request_resolved: "Düzeltme Talebi Kararı",
   qr_renewed: "Manuel QR Yenileme",
   monthly_report_generated: "Aylık Rapor",
   report_archived: "Rapor Arşivleme",

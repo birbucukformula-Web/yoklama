@@ -29,6 +29,13 @@ import {
   enrichAttendanceRecord,
 } from "@/src/features/captain/attendance/data/mock-attendance-records";
 import type { EnrichedAttendanceRecord } from "@/src/features/captain/attendance/types/attendance-record";
+import {
+  correctAttendanceRecordInState,
+  createInitialDemoCorrectionRequests,
+  inspectMemberDateAttendance,
+  resolveAttendanceCorrectionRequestInState,
+  type AttendanceInspectionData,
+} from "@/src/features/captain/attendance/utils/attendance-governance";
 import { MOCK_AUDIT_LOGS } from "@/src/features/captain/audit-logs/data/mock-audit-logs";
 import type { AuditLogRecord } from "@/src/features/captain/audit-logs/types/audit-log";
 import { MOCK_CAPTAIN_MEMBERS } from "@/src/features/captain/members/data/mock-members";
@@ -51,7 +58,10 @@ import type {
 } from "@/src/features/organization/types/organization";
 import type {
   AttendanceCorrectionRequest,
+  CorrectAttendanceRecordInput,
   CreateRosterMemberInput,
+  InspectAttendanceDetailsInput,
+  ResolveCorrectionRequestInput,
   RosterMutationOutcome,
   UpdateMemberStatusInput,
   UpdateMemberUnitsInput,
@@ -197,7 +207,19 @@ export interface MemberAvatarContextValue {
   // Scoped append-only audit logs (team_captain only; empty for all other roles)
   auditLogs: readonly AuditLogRecord[];
 
-  // Minimal correction request foundation (scoped read-only selectors for REV.05/REV.07)
+  // Team Captain attendance inspection (optional note, automatic audit), reason-gated corrections & request resolution
+  inspectAttendanceDetails: (
+    input: InspectAttendanceDetailsInput
+  ) => RosterMutationOutcome<AttendanceInspectionData>;
+  correctAttendanceRecord: (
+    input: CorrectAttendanceRecordInput
+  ) => RosterMutationOutcome<EnrichedAttendanceRecord>;
+  resolveCorrectionRequest: (
+    input: ResolveCorrectionRequestInput
+  ) => RosterMutationOutcome<AttendanceCorrectionRequest>;
+
+  // Scoped attendance records & correction requests
+  ownAttendanceRecords: readonly EnrichedAttendanceRecord[];
   ownCorrectionRequests: readonly AttendanceCorrectionRequest[];
   teamCorrectionRequests: readonly AttendanceCorrectionRequest[];
 
@@ -330,7 +352,7 @@ const INITIAL_UNIFIED_STATE: UnifiedDemoState = {
   attendanceRecords: ENRICHED_MOCK_ATTENDANCE_RECORDS,
   auditLogs: MOCK_AUDIT_LOGS,
   visibilityByMemberId: buildSeededDemoVisibilityMap(),
-  correctionRequests: [],
+  correctionRequests: IS_DEMO_MODE ? createInitialDemoCorrectionRequests() : [],
 };
 
 const WORKSHOP_SLOTS_BY_MEMBER_ID = new Map(
@@ -1085,6 +1107,169 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     [activeAccount, state.members]
   );
 
+  const inspectAttendanceDetails = useCallback(
+    (
+      input: InspectAttendanceDetailsInput
+    ): RosterMutationOutcome<AttendanceInspectionData> => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = inspectMemberDateAttendance({
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        roster: syncedMembers,
+        attendanceRecords: syncedAttendanceRecords,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok || !result.data) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+
+      if (result.auditEntry) {
+        const entry = result.auditEntry;
+        setState((previous) => ({
+          ...previous,
+          auditLogs: [entry, ...previous.auditLogs],
+        }));
+      }
+
+      return { ok: true, data: result.data };
+    },
+    [activeAccount, syncedAttendanceRecords, syncedMembers]
+  );
+
+  const correctAttendanceRecord = useCallback(
+    (
+      input: CorrectAttendanceRecordInput
+    ): RosterMutationOutcome<EnrichedAttendanceRecord> => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = correctAttendanceRecordInState({
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        roster: syncedMembers,
+        attendanceRecords: state.attendanceRecords,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok || !result.updatedRecord) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+
+      setState((previous) => {
+        let nextAccounts = previous.accounts;
+        if (result.notification) {
+          const targetId = result.notification.memberId as DemoAccountId;
+          const existingSlice = previous.accounts[targetId];
+          if (existingSlice) {
+            nextAccounts = {
+              ...previous.accounts,
+              [targetId]: {
+                ...existingSlice,
+                notifications: [
+                  result.notification.item,
+                  ...existingSlice.notifications,
+                ],
+              },
+            };
+          }
+        }
+
+        return {
+          ...previous,
+          accounts: nextAccounts,
+          attendanceRecords: result.nextRecords,
+          auditLogs: result.auditEntry
+            ? [result.auditEntry, ...previous.auditLogs]
+            : previous.auditLogs,
+        };
+      });
+
+      return { ok: true, data: result.updatedRecord };
+    },
+    [activeAccount, state.attendanceRecords, syncedMembers]
+  );
+
+  const resolveCorrectionRequest = useCallback(
+    (
+      input: ResolveCorrectionRequestInput
+    ): RosterMutationOutcome<AttendanceCorrectionRequest> => {
+      const viewer = resolveEffectiveCaptainViewer(activeAccount);
+      if (!viewer || !activeAccount) {
+        return { ok: false, error: "Yetkisiz işlem." };
+      }
+
+      const seq = mutationSeqRef.current;
+      const result = resolveAttendanceCorrectionRequestInState({
+        actor: viewer,
+        actorName: activeAccount.fullName,
+        roster: syncedMembers,
+        attendanceRecords: state.attendanceRecords,
+        requests: state.correctionRequests,
+        input,
+        nextSequence: seq,
+      });
+
+      if (!result.ok || !result.resolvedRequest) {
+        return { ok: false, error: result.error };
+      }
+
+      mutationSeqRef.current += 1;
+
+      setState((previous) => {
+        let nextAccounts = previous.accounts;
+        if (result.notification) {
+          const targetId = result.notification.memberId as DemoAccountId;
+          const existingSlice = previous.accounts[targetId];
+          if (existingSlice) {
+            nextAccounts = {
+              ...previous.accounts,
+              [targetId]: {
+                ...existingSlice,
+                notifications: [
+                  result.notification.item,
+                  ...existingSlice.notifications,
+                ],
+              },
+            };
+          }
+        }
+
+        return {
+          ...previous,
+          accounts: nextAccounts,
+          attendanceRecords: result.nextRecords,
+          correctionRequests: result.nextRequests,
+          auditLogs: result.auditEntry
+            ? [result.auditEntry, ...previous.auditLogs]
+            : previous.auditLogs,
+        };
+      });
+
+      return { ok: true, data: result.resolvedRequest };
+    },
+    [
+      activeAccount,
+      state.attendanceRecords,
+      state.correctionRequests,
+      syncedMembers,
+    ]
+  );
+
   const scopedAuditLogs = useMemo<readonly AuditLogRecord[]>(() => {
     const viewer = resolveEffectiveCaptainViewer(activeAccount);
     if (!viewer || viewer.role !== "team_captain") {
@@ -1092,6 +1277,18 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     }
     return state.auditLogs;
   }, [activeAccount, state.auditLogs]);
+
+  const ownAttendanceRecords = useMemo<readonly EnrichedAttendanceRecord[]>(
+    () => {
+      if (!activeAccount) {
+        return [];
+      }
+      return syncedAttendanceRecords.filter(
+        (record) => record.memberId === activeAccount.id
+      );
+    },
+    [activeAccount, syncedAttendanceRecords]
+  );
 
   const ownCorrectionRequests = useMemo<readonly AttendanceCorrectionRequest[]>(
     () => {
@@ -1120,7 +1317,9 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       return [];
     }
     return activeAccountSlice.notifications.filter(
-      (item) => activeAccountSlice.notificationPreferences[item.category]
+      (item) =>
+        item.category === "attendance_updates" ||
+        activeAccountSlice.notificationPreferences[item.category]
     );
   }, [
     activeAccount,
@@ -1235,6 +1434,10 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       updateRosterMemberUnits,
       updateRosterMemberStatus,
       auditLogs: scopedAuditLogs,
+      inspectAttendanceDetails,
+      correctAttendanceRecord,
+      resolveCorrectionRequest,
+      ownAttendanceRecords,
       ownCorrectionRequests,
       teamCorrectionRequests,
       notifications: visibleNotifications,
@@ -1257,18 +1460,22 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       authorizedRoster,
       availableDemoAccounts,
       completeOnboardingAvatar,
+      correctAttendanceRecord,
       currentActiveSession,
       departmentManageableRoster,
       equipItem,
       getCanonicalAssignment,
+      inspectAttendanceDetails,
       isCurrentUserCheckedIn,
       markAllNotificationsAsRead,
       markNotificationAsRead,
+      ownAttendanceRecords,
       ownCorrectionRequests,
       performDemoCheckIn,
       performDemoCheckOut,
       personalAttendanceSummary,
       purchaseItem,
+      resolveCorrectionRequest,
       saveAvatar,
       scopedAuditLogs,
       selectDemoAccount,
@@ -1320,6 +1527,10 @@ const FAIL_CLOSED_FALLBACK: MemberAvatarContextValue = {
   updateRosterMemberUnits: () => ({ ok: false, error: "Yetkisiz işlem." }),
   updateRosterMemberStatus: () => ({ ok: false, error: "Yetkisiz işlem." }),
   auditLogs: [],
+  inspectAttendanceDetails: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  correctAttendanceRecord: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  resolveCorrectionRequest: () => ({ ok: false, error: "Yetkisiz işlem." }),
+  ownAttendanceRecords: [],
   ownCorrectionRequests: [],
   teamCorrectionRequests: [],
   notifications: [],
