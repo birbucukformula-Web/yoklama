@@ -113,7 +113,7 @@ export function AppSidebar({
         )}
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
         {navItems.map((item) => {
           const active = isNavItemActive(pathname, item, navItems);
           const Icon = item.icon;
@@ -180,7 +180,7 @@ export function AppSidebar({
         )}
       </nav>
 
-      <div className="shrink-0 border-t border-sidebar-border p-3">
+      <div className="shrink-0 border-t border-sidebar-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div
           title={
             collapsed ? `${displayName} (${displayRoleLabel})` : undefined

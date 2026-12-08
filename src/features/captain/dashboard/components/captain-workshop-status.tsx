@@ -48,18 +48,18 @@ export function CaptainWorkshopStatus({
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-lg border border-border bg-background p-2.5">
               <p className="text-[11px] text-muted-foreground">
-                Şu An Atölyede
+                Atölyede Görünen
               </p>
-              <p className="mt-0.5 inline-flex items-center gap-1.5 text-base font-bold text-foreground">
+              <p className="mt-0.5 inline-flex items-center gap-1.5 text-base font-bold text-foreground tabular-nums">
                 <Users className="size-3.5 text-primary" aria-hidden="true" />
-                <span>{activeMembersCount}</span>
+                <span>{activeMembersCount} görünür üye</span>
               </p>
             </div>
             <div className="rounded-lg border border-border bg-background p-2.5">
               <p className="text-[11px] text-muted-foreground">
-                Bugün Çıkış Yapan
+                Bugün Tamamlanan
               </p>
-              <p className="mt-0.5 text-base font-bold text-foreground">
+              <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
                 {todayCompletedCount}
               </p>
             </div>

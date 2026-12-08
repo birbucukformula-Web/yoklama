@@ -50,7 +50,7 @@ export function WorkshopScene({
         {/* Independent visual layer 2: Positioned active member avatars */}
         {!isEmpty && (
           <div
-            aria-label={`Atölyedeki aktif üyeler (${members.length})`}
+            aria-label={`Atölyede görünen üyeler (${members.length})`}
             className="absolute inset-0"
           >
             {members.map((member, index) => {
@@ -85,12 +85,12 @@ export function WorkshopScene({
               <p className="text-sm font-semibold text-foreground">
                 {status === "closed"
                   ? "Atölye şu anda kapalı."
-                  : "Henüz aktif üye yok."}
+                  : "Şu anda görünen üye yok."}
               </p>
               <p className="text-xs text-muted-foreground">
                 {status === "closed"
-                  ? "Yeni çalışma oturumu açıldığında aktif üyeler burada görünecektir."
-                  : "Yoklama alındığında atölyedeki üyeler burada görünecektir."}
+                  ? "Yeni çalışma oturumu açıldığında görünür üyeler burada yer alacaktır."
+                  : "Atölyede görünür olmayı seçen aktif üyeler burada yer alır."}
               </p>
             </div>
           </div>

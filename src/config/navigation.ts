@@ -62,29 +62,6 @@ export const memberNavigation: NavItem[] = [
   },
 ];
 
-export const mobileMemberNavigation: NavItem[] = [
-  {
-    title: "Ana Sayfa",
-    href: "/dashboard",
-    icon: Home,
-  },
-  {
-    title: "Atölye",
-    href: "/workshop",
-    icon: Building2,
-  },
-  {
-    title: "Mağaza",
-    href: "/shop",
-    icon: ShoppingBag,
-  },
-  {
-    title: "Ayarlar",
-    href: "/settings",
-    icon: Settings,
-  },
-];
-
 export const captainNavigation: NavItem[] = [
   {
     title: "Kaptan Paneli",
@@ -124,30 +101,6 @@ export const captainNavigation: NavItem[] = [
   },
   {
     title: "Kaptan Ayarları",
-    href: "/captain/settings",
-    icon: Settings,
-  },
-];
-
-export const mobileCaptainNavigation: NavItem[] = [
-  {
-    title: "Kaptan",
-    href: "/captain",
-    icon: Shield,
-    exact: true,
-  },
-  {
-    title: "Üyeler",
-    href: "/captain/members",
-    icon: Users,
-  },
-  {
-    title: "Yoklama",
-    href: "/captain/attendance",
-    icon: ClipboardCheck,
-  },
-  {
-    title: "Ayarlar",
     href: "/captain/settings",
     icon: Settings,
   },

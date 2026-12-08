@@ -10,7 +10,6 @@ const STATUS_FILTER_OPTIONS: {
   label: string;
 }[] = [
   { value: "all", label: "Tüm Durumlar" },
-  { value: "active", label: "Atölyede" },
   { value: "completed", label: "Tamamlandı" },
   { value: "needs_review", label: "Çıkış Eksik" },
 ];

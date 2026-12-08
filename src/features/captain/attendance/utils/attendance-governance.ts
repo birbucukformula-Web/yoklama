@@ -35,7 +35,7 @@ import {
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const CLOCK_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-export type RoutineDayStatus = "completed" | "needs_review" | "active";
+export type RoutineDayStatus = "completed" | "needs_review";
 
 /**
  * Privacy-focused routine attendance row for Team Captain's default /captain/attendance table.
@@ -196,11 +196,15 @@ export function buildRoutineAttendanceDayRows(params: {
       dateLabel: string;
       hasCompleted: boolean;
       hasNeedsReview: boolean;
-      hasActive: boolean;
     }
   >();
 
   for (const record of attendanceRecords) {
+    // Routine Team Captain attendance excludes active live sessions so per-member
+    // live workshop presence of hidden/unset participants is never exposed.
+    if (record.status === "active") {
+      continue;
+    }
     if (!canViewMemberIdAttendance(viewer, record.memberId, lookupAssignment)) {
       continue;
     }
@@ -212,7 +216,6 @@ export function buildRoutineAttendanceDayRows(params: {
     if (existing) {
       if (record.status === "completed") existing.hasCompleted = true;
       if (record.status === "needs_review") existing.hasNeedsReview = true;
-      if (record.status === "active") existing.hasActive = true;
     } else {
       grouped.set(key, {
         memberId: record.memberId,
@@ -222,7 +225,6 @@ export function buildRoutineAttendanceDayRows(params: {
         dateLabel: formatIsoDateLabel(`${reportingDateKey}T12:00:00+03:00`),
         hasCompleted: record.status === "completed",
         hasNeedsReview: record.status === "needs_review",
-        hasActive: record.status === "active",
       });
     }
   }
@@ -232,9 +234,7 @@ export function buildRoutineAttendanceDayRows(params: {
       const assignment = lookupAssignment(entry.memberId);
       const dayStatus: RoutineDayStatus = entry.hasCompleted
         ? "completed"
-        : entry.hasNeedsReview
-          ? "needs_review"
-          : "active";
+        : "needs_review";
 
       return {
         key,

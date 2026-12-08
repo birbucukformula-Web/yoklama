@@ -31,7 +31,11 @@ interface FieldErrors {
 
 export function LoginForm() {
   const router = useRouter();
-  const { availableDemoAccounts, selectDemoAccount } = useMemberAvatar();
+  const {
+    availableDemoAccounts,
+    selectDemoAccount,
+    prepareDemoFirstLoginPreview,
+  } = useMemberAvatar();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -46,6 +50,11 @@ export function LoginForm() {
   function handleDemoEnter(accountId: DemoAccountId, targetPath: string) {
     selectDemoAccount(accountId);
     router.push(targetPath);
+  }
+
+  function handleStartFirstLoginPreview(accountId: DemoAccountId) {
+    prepareDemoFirstLoginPreview(accountId);
+    router.push("/onboarding");
   }
 
   function validateForm(): FieldErrors {
@@ -292,6 +301,7 @@ export function LoginForm() {
                   devPreviewLoading={devPreviewLoading}
                   hasFormError={Boolean(formError)}
                   onSelectAndContinue={handleDemoEnter}
+                  onStartFirstLoginPreview={handleStartFirstLoginPreview}
                   onToggleDevLoading={() =>
                     setDevPreviewLoading((previous) => !previous)
                   }

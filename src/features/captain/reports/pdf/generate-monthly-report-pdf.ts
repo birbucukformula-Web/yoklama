@@ -563,7 +563,7 @@ export async function generateMonthlyReportPdfBytes(
     const noticeParts: string[] = [];
     if (payload.activeSessionCount > 0) {
       noticeParts.push(
-        `${payload.activeSessionCount} devam eden aktif oturum tamamlanan gün toplamlarına dahil edilmemiştir.`
+        "Devam eden aktif oturumlar tamamlanan gün toplamlarına dahil edilmemiştir."
       );
     }
     if (payload.unresolvedSessionCount > 0) {

@@ -94,6 +94,7 @@ import {
   getWorkshopMemberPosition,
 } from "@/src/features/workshop/data/mock-workshop";
 import type { ActiveWorkshopMember } from "@/src/features/workshop/types/workshop";
+import { selectVisibleWorkshopParticipants } from "@/src/features/workshop/utils/workshop-visibility";
 
 export type DemoAccountId =
   | "member-lidya"
@@ -174,6 +175,12 @@ export interface MemberAvatarContextValue {
   setOwnWorkshopVisibility: (
     preference: Exclude<WorkshopVisibilityPreference, "unset">
   ) => void;
+  /**
+   * Safe synthetic demo helper to preview first-login onboarding for an account
+   * by setting ONLY that account's visibility to "unset" without resetting coins,
+   * inventory, avatar, attendance, or other accounts. No-op outside Demo Mode.
+   */
+  prepareDemoFirstLoginPreview: (accountId: DemoAccountId) => void;
 
   // Shared live workshop (visible participants only) & attendance state
   attendanceRecords: readonly EnrichedAttendanceRecord[];
@@ -708,6 +715,28 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const prepareDemoFirstLoginPreview = useCallback(
+    (accountId: DemoAccountId) => {
+      if (!IS_DEMO_MODE) {
+        return;
+      }
+      setState((previous) => {
+        if (!previous.accounts[accountId]) {
+          return previous;
+        }
+        return {
+          ...previous,
+          activeAccountId: accountId,
+          visibilityByMemberId: {
+            ...previous.visibilityByMemberId,
+            [accountId]: "unset",
+          },
+        };
+      });
+    },
+    []
+  );
+
   const syncedAttendanceRecords = useMemo<readonly EnrichedAttendanceRecord[]>(
     () => {
       if (!IS_DEMO_MODE) {
@@ -756,58 +785,26 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
    * - Deduplicated by memberId (multi-unit members appear exactly once).
    * - Uses live canonical roster for department name & captain role shield.
    */
-  const activeWorkshopMembers = useMemo<readonly ActiveWorkshopMember[]>(() => {
-    if (!activeAccount) {
-      return [];
-    }
-
-    const seen = new Set<string>();
-    const active: ActiveWorkshopMember[] = [];
-    let dynamicSlotOffset = 0;
-
-    for (const record of syncedAttendanceRecords) {
-      if (record.status !== "active" || seen.has(record.memberId)) {
-        continue;
-      }
-      seen.add(record.memberId);
-
-      const member = rosterById.get(record.memberId);
-      if (member && member.accountStatus !== "active") {
-        continue;
-      }
-
-      const visibility =
-        state.visibilityByMemberId[record.memberId] ?? "unset";
-      if (visibility !== "visible") {
-        continue;
-      }
-
-      const assignment = getCanonicalAssignment(record.memberId);
-      const presetPosition = WORKSHOP_SLOTS_BY_MEMBER_ID.get(record.memberId);
-      const fallbackPosition =
-        presetPosition ??
-        getWorkshopMemberPosition(
-          WORKSHOP_SLOTS_BY_MEMBER_ID.size + dynamicSlotOffset++
-        );
-
-      active.push({
-        id: record.memberId,
-        displayName: record.memberFullName,
-        departmentName: getDepartmentName(assignment.departmentId),
-        role: assignment.role,
-        avatar: record.memberAvatar,
-        position: fallbackPosition,
-      });
-    }
-
-    return active;
-  }, [
-    activeAccount,
-    getCanonicalAssignment,
-    rosterById,
-    state.visibilityByMemberId,
-    syncedAttendanceRecords,
-  ]);
+  const activeWorkshopMembers = useMemo<readonly ActiveWorkshopMember[]>(
+    () =>
+      selectVisibleWorkshopParticipants({
+        viewer: activeAccount,
+        attendanceRecords: syncedAttendanceRecords,
+        rosterById,
+        visibilityByMemberId: state.visibilityByMemberId,
+        lookupAssignment: getCanonicalAssignment,
+        presetSlotsByMemberId: WORKSHOP_SLOTS_BY_MEMBER_ID,
+        getFallbackPosition: (slotIndex) =>
+          getWorkshopMemberPosition(slotIndex),
+      }),
+    [
+      activeAccount,
+      getCanonicalAssignment,
+      rosterById,
+      state.visibilityByMemberId,
+      syncedAttendanceRecords,
+    ]
+  );
 
   const performDemoCheckIn = useCallback((): DemoAttendanceActionResult => {
     if (
@@ -1419,6 +1416,7 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       purchaseItem,
       workshopVisibility,
       setOwnWorkshopVisibility,
+      prepareDemoFirstLoginPreview,
       attendanceRecords: syncedAttendanceRecords,
       activeWorkshopMembers,
       isCurrentUserCheckedIn,
@@ -1474,6 +1472,7 @@ export function MemberAvatarProvider({ children }: { children: ReactNode }) {
       performDemoCheckIn,
       performDemoCheckOut,
       personalAttendanceSummary,
+      prepareDemoFirstLoginPreview,
       purchaseItem,
       resolveCorrectionRequest,
       saveAvatar,
@@ -1512,6 +1511,7 @@ const FAIL_CLOSED_FALLBACK: MemberAvatarContextValue = {
   purchaseItem: () => ({ ok: false, reason: "invalid_item" }),
   workshopVisibility: "unset",
   setOwnWorkshopVisibility: () => {},
+  prepareDemoFirstLoginPreview: () => {},
   attendanceRecords: [],
   activeWorkshopMembers: [],
   isCurrentUserCheckedIn: false,

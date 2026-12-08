@@ -11,6 +11,7 @@ import {
   buildSyntheticWorkshopCrowd,
 } from "@/src/features/workshop/data/mock-workshop";
 import type { WorkshopStatus } from "@/src/features/workshop/types/workshop";
+import { evaluateFindSelfStatus } from "@/src/features/workshop/utils/workshop-visibility";
 
 type WorkshopPreviewMode = WorkshopStatus | "empty";
 type WorkshopCrowdPreview = "live" | 25 | 50 | 100;
@@ -30,8 +31,12 @@ const CROWD_PREVIEW_OPTIONS: { value: WorkshopCrowdPreview; label: string }[] = 
 ];
 
 export function WorkshopView() {
-  const { activeAccount, activeWorkshopMembers, isCurrentUserCheckedIn } =
-    useMemberAvatar();
+  const {
+    activeAccount,
+    activeWorkshopMembers,
+    isCurrentUserCheckedIn,
+    workshopVisibility,
+  } = useMemberAvatar();
   const [previewMode, setPreviewMode] =
     useState<WorkshopPreviewMode>("active");
   const [crowdPreview, setCrowdPreview] =
@@ -63,14 +68,32 @@ export function WorkshopView() {
     return buildSyntheticWorkshopCrowd(activeWorkshopMembers, crowdPreview);
   }, [activeWorkshopMembers, crowdPreview, previewMode]);
 
-  const isCurrentUserActiveInScene =
-    previewMode === "active" &&
-    Boolean(activeAccount) &&
-    isCurrentUserCheckedIn &&
-    visibleMembers.some((member) => member.id === activeAccount?.id);
+  const findSelfStatus = useMemo(
+    () =>
+      previewMode !== "active"
+        ? { canLocate: false, reason: "not_checked_in" as const }
+        : evaluateFindSelfStatus({
+            workshopVisibility,
+            isCurrentUserCheckedIn,
+            visibleMembers,
+            currentUserId: activeAccount?.id,
+          }),
+    [
+      activeAccount?.id,
+      isCurrentUserCheckedIn,
+      previewMode,
+      visibleMembers,
+      workshopVisibility,
+    ]
+  );
+
+  const effectiveIsLocatingSelf = isLocatingSelf && findSelfStatus.canLocate;
+  const effectiveLocateFeedback = findSelfStatus.canLocate
+    ? locateFeedback
+    : null;
 
   function handleLocateMyAvatar() {
-    if (!isCurrentUserActiveInScene || !activeAccount) {
+    if (!findSelfStatus.canLocate || !activeAccount) {
       return;
     }
 
@@ -116,7 +139,7 @@ export function WorkshopView() {
             members={visibleMembers}
             status={status}
             currentUserId={activeAccount?.id}
-            isCurrentUserHighlighted={isLocatingSelf}
+            isCurrentUserHighlighted={effectiveIsLocatingSelf}
           />
         </div>
 
@@ -124,9 +147,9 @@ export function WorkshopView() {
           session={session}
           members={visibleMembers}
           currentUserId={activeAccount?.id}
-          isCurrentUserActiveInScene={isCurrentUserActiveInScene}
+          findSelfStatus={findSelfStatus}
           onLocateMyAvatar={handleLocateMyAvatar}
-          locateFeedback={locateFeedback}
+          locateFeedback={effectiveLocateFeedback}
         />
       </div>
 
