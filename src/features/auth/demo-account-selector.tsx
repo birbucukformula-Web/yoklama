@@ -36,6 +36,7 @@ interface DemoAccountSelectorProps {
   devPreviewLoading: boolean;
   hasFormError: boolean;
   onSelectAndContinue: (accountId: DemoAccountId, targetPath: string) => void;
+  onStartFirstLoginPreview: (accountId: DemoAccountId) => void;
   onToggleDevLoading: () => void;
   onToggleDevError: () => void;
 }
@@ -54,6 +55,7 @@ export function DemoAccountSelector({
   devPreviewLoading,
   hasFormError,
   onSelectAndContinue,
+  onStartFirstLoginPreview,
   onToggleDevLoading,
   onToggleDevError,
 }: DemoAccountSelectorProps) {
@@ -360,9 +362,8 @@ export function DemoAccountSelector({
               size="sm"
               variant="outline"
               onClick={() =>
-                onSelectAndContinue(
-                  memberAccounts[0]?.id ?? "member-lidya",
-                  "/onboarding"
+                onStartFirstLoginPreview(
+                  selectedAccount?.id ?? memberAccounts[0]?.id ?? "member-lidya"
                 )
               }
               className="h-7 gap-1.5 text-[11px]"

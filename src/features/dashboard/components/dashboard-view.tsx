@@ -9,12 +9,8 @@ import { AttendanceCard } from "@/src/features/dashboard/components/attendance-c
 import { AvatarSummaryCard } from "@/src/features/dashboard/components/avatar-summary-card";
 import { CoinBalanceCard } from "@/src/features/dashboard/components/coin-balance-card";
 import { ShopPreviewCard } from "@/src/features/dashboard/components/shop-preview-card";
-import { UpcomingWorkshops } from "@/src/features/dashboard/components/upcoming-workshops";
 import { WelcomeBanner } from "@/src/features/dashboard/components/welcome-banner";
-import {
-  MOCK_UPCOMING_WORKSHOPS,
-  MOCK_WORKSHOP_SESSIONS,
-} from "@/src/features/workshop/data/mock-workshop";
+import { MOCK_WORKSHOP_SESSIONS } from "@/src/features/workshop/data/mock-workshop";
 import type { WorkshopStatus } from "@/src/features/workshop/types/workshop";
 
 const STATUS_OPTIONS: { value: WorkshopStatus; label: string }[] = [
@@ -61,8 +57,6 @@ export function DashboardView() {
           <ShopPreviewCard />
         </div>
       </div>
-
-      <UpcomingWorkshops activities={MOCK_UPCOMING_WORKSHOPS} />
 
       {IS_DEMO_MODE && (
         <div

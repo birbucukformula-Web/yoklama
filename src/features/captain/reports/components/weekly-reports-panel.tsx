@@ -209,7 +209,7 @@ export function WeeklyReportsPanel({
           />
           <span>
             {weeklyReport.activeSessionCount > 0 &&
-              `${weeklyReport.activeSessionCount} devam eden aktif oturum tamamlanan katılım günlerine dahil edilmedi. `}
+              "Devam eden aktif oturumlar tamamlanan katılım günlerine dahil edilmez. "}
             {weeklyReport.unresolvedSessionCount > 0 &&
               `Çıkış taraması eksik ${weeklyReport.unresolvedSessionCount} kayıt tamamlanan günlere dahil edilmedi ve nötr inceleme işaretiyle gösterildi.`}
           </span>

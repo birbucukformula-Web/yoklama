@@ -22,11 +22,14 @@ export function ActiveMembersCard({ count, status }: ActiveMembersCardProps) {
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-medium text-muted-foreground">
-              Atölyedeki Üye
+              Atölyede görünen üyeler
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-2xl font-bold tracking-tight text-foreground">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
                 {count}
+              </span>
+              <span className="text-xs font-medium text-muted-foreground">
+                görünür üye
               </span>
               <WorkshopStatusBadge status={status} compact />
             </div>

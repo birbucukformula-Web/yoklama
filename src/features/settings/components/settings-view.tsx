@@ -6,6 +6,7 @@ import { AppearanceSettings } from "@/src/features/settings/components/appearanc
 import { NotificationSettings } from "@/src/features/settings/components/notification-settings";
 import { ProfileSummary } from "@/src/features/settings/components/profile-summary";
 import { SecuritySettings } from "@/src/features/settings/components/security-settings";
+import { WorkshopVisibilitySettings } from "@/src/features/settings/components/workshop-visibility-settings";
 import type { MockMemberAccountInfo } from "@/src/features/settings/types/settings";
 
 export function SettingsView() {
@@ -32,6 +33,7 @@ export function SettingsView() {
       <ProfileSummary avatar={savedAvatar} account={accountInfo} />
       <AccountInformation account={accountInfo} />
       <AppearanceSettings />
+      <WorkshopVisibilitySettings />
       <NotificationSettings />
       <SecuritySettings />
     </div>

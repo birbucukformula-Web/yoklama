@@ -1,23 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, QrCode } from "lucide-react";
-import { cn } from "cn";
+import { Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IS_DEMO_MODE } from "@/src/config/demo-mode";
 import { useMemberAvatar } from "@/src/features/avatar/providers/member-avatar-provider";
 import { QrManagementActions } from "@/src/features/captain/qr/components/qr-management-actions";
 import { QrPreviewCard } from "@/src/features/captain/qr/components/qr-preview-card";
 import { QrValidityCard } from "@/src/features/captain/qr/components/qr-validity-card";
-import {
-  INITIAL_WEEKLY_QR_SESSIONS,
-  MOCK_WEEKLY_QR_BY_STATE,
-} from "@/src/features/captain/qr/data/mock-qr";
-import type {
-  WeeklyQrSessionItem,
-  WeeklyQrStatus,
-} from "@/src/features/captain/qr/types/qr";
+import { MOCK_WEEKLY_QR_BY_STATE } from "@/src/features/captain/qr/data/mock-qr";
+import type { WeeklyQrStatus } from "@/src/features/captain/qr/types/qr";
 import {
   getCaptainCapabilities,
   resolveEffectiveCaptainViewer,
@@ -36,9 +28,6 @@ export function QrManagementView() {
 
   const [qrState, setQrState] = useState<WeeklyQrStatus>("active");
   const [previewRevision, setPreviewRevision] = useState(1);
-  const [sessions, setSessions] = useState<WeeklyQrSessionItem[]>(
-    INITIAL_WEEKLY_QR_SESSIONS
-  );
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const currentQr = MOCK_WEEKLY_QR_BY_STATE[qrState];
@@ -67,19 +56,6 @@ export function QrManagementView() {
     );
   }
 
-  function handleToggleSessionQr(sessionId: string) {
-    setSessions((previous) =>
-      previous.map((session) =>
-        session.id === sessionId
-          ? { ...session, qrEnabled: !session.qrEnabled }
-          : session
-      )
-    );
-    setActionNotice(
-      "Oturum QR durumu yalnızca geçici arayüz önizlemesi olarak güncellendi; gerçek atölye oturumu veya yoklama kayıtları değişmedi."
-    );
-  }
-
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -88,8 +64,8 @@ export function QrManagementView() {
             Haftalık QR Yönetimi
           </h1>
           <p className="text-sm text-muted-foreground">
-            Haftalık atölye QR önizlemesi, geçerlilik bilgileri ve aktif/pasif
-            durum yönetimi.
+            Haftalık atölye QR önizlemesi, geçerlilik bilgileri ve yenileme
+            işlemleri.
           </p>
         </div>
 
@@ -113,68 +89,6 @@ export function QrManagementView() {
           />
         </div>
       </div>
-
-      {/* Weekly scheduled sessions matching Screen #12 active/passive toggle rows */}
-      <Card className="border border-border bg-card ring-0">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-semibold text-foreground">
-            Haftalık Atölye Oturumları
-          </CardTitle>
-        </CardHeader>
-
-        <CardContent className="divide-y divide-border pt-1">
-          {sessions.map((session) => {
-            const labelId = `qr-session-label-${session.id}`;
-
-            return (
-              <div
-                key={session.id}
-                className="flex items-center justify-between gap-4 py-3 first:pt-1 last:pb-1"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground">
-                    <QrCode className="size-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      id={labelId}
-                      className="truncate text-sm font-medium text-foreground"
-                    >
-                      {session.dateLabel} · {session.timeRange}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {session.title}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  role="switch"
-                  disabled={!canManageGlobalQr}
-                  aria-checked={session.qrEnabled}
-                  aria-labelledby={labelId}
-                  onClick={() => handleToggleSessionQr(session.id)}
-                  className={cn(
-                    "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-                    session.qrEnabled
-                      ? "border-primary bg-primary"
-                      : "border-border bg-muted"
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none block size-4 rounded-full bg-white shadow-xs transition-transform",
-                      session.qrEnabled ? "translate-x-5" : "translate-x-1"
-                    )}
-                  />
-                </button>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
 
       {IS_DEMO_MODE && (
         <div

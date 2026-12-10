@@ -15,6 +15,8 @@ const ACTION_BADGE_STYLES: Record<AuditActionType, string> = {
     "border-primary/25 bg-accent text-accent-foreground dark:border-primary/35 dark:bg-primary/15 dark:text-red-300",
   attendance_corrected:
     "border-amber-600/25 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
+  attendance_request_resolved:
+    "border-border bg-muted text-foreground",
   qr_renewed:
     "border-primary/25 bg-accent text-accent-foreground dark:border-primary/35 dark:bg-primary/15 dark:text-red-300",
   monthly_report_generated:

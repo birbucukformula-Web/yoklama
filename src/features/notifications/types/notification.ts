@@ -1,13 +1,18 @@
 import type { NotificationPreferenceId } from "@/src/features/settings/types/settings";
 
+export type DemoNotificationCategory =
+  | NotificationPreferenceId
+  | "attendance_updates";
+
 /**
  * Synthetic in-memory notification item for frontend preview.
- * Mapped directly to NotificationPreferenceId so toggling preferences
- * in /settings controls which categories appear in the Notification Panel.
+ * Preference-backed categories follow /settings toggles, while critical
+ * "attendance_updates" notifications (corrections and request outcomes)
+ * are always delivered exclusively to the affected member.
  */
 export interface DemoNotification {
   readonly id: string;
-  readonly category: NotificationPreferenceId;
+  readonly category: DemoNotificationCategory;
   readonly categoryLabel: string;
   readonly title: string;
   readonly body: string;

@@ -55,8 +55,13 @@ export function CaptainDashboardView() {
       canViewMemberIdAttendance(viewer, record.memberId, getCanonicalAssignment)
     );
 
-    const todayRecords: CaptainAttendanceRecord[] = authorizedRecords
-      .filter((record) => record.dateKey === TODAY_DATE_KEY)
+    // Routine captain dashboard lists completed attendance only (never per-member active
+    // session status or total active counts, preventing subtraction inference on hidden members).
+    const todayCompletedRecords: CaptainAttendanceRecord[] = authorizedRecords
+      .filter(
+        (record) =>
+          record.dateKey === TODAY_DATE_KEY && record.status === "completed"
+      )
       .map((record) => ({
         id: record.id,
         memberId: record.memberId,
@@ -66,33 +71,28 @@ export function CaptainDashboardView() {
         checkInTime: record.checkInTime,
         checkOutTime: record.checkOutTime,
         durationMinutes: record.durationMinutes,
-        status: record.status === "active" ? "active" : "completed",
+        status: "completed",
       }));
 
-    const completedTodayCount = todayRecords.filter(
-      (record) => record.status === "completed"
-    ).length;
+    const completedTodayCount = todayCompletedRecords.length;
 
     const liveSummary: CaptainDashboardSummary = {
       ...MOCK_CAPTAIN_DASHBOARD_SUMMARY,
       totalMembers: authorizedRoster.length,
       // Live workshop counts reflect visible participants only (consistent with /workshop)
       activeMembers: activeWorkshopMembers.length,
-      todayTotalCheckIns: todayRecords.length,
+      todayTotalCheckIns: completedTodayCount,
       todayCompletedSessions: completedTodayCount,
     };
 
     const liveSeries: CaptainAttendanceBarPoint[] =
       MOCK_CAPTAIN_ATTENDANCE_SERIES.map((point) =>
         point.isCurrent
-          ? { ...point, attendeeCount: todayRecords.length }
+          ? { ...point, attendeeCount: completedTodayCount }
           : point
       );
 
-    const visibleRecent: CaptainAttendanceRecord[] = [
-      ...todayRecords.filter((record) => record.status === "active").slice(0, 4),
-      ...todayRecords.filter((record) => record.status === "completed"),
-    ];
+    const visibleRecent: CaptainAttendanceRecord[] = todayCompletedRecords;
 
     return {
       summary: liveSummary,

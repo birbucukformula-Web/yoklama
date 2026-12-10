@@ -110,6 +110,9 @@ export function createSyntheticAuditEntry(params: {
   targetLabel: string;
   description: string;
   sequenceNumber: number;
+  targetMemberId?: string;
+  attendanceDateKey?: string;
+  note?: string | null;
 }): AuditLogRecord {
   const totalMinutes = 18 * 60 + 40 + (params.sequenceNumber % 90);
   const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
@@ -129,6 +132,13 @@ export function createSyntheticAuditEntry(params: {
     dateKey: DEMO_AUDIT_DATE_KEY,
     dateLabel: DEMO_AUDIT_DATE_LABEL,
     timeLabel,
+    ...(params.targetMemberId !== undefined
+      ? { targetMemberId: params.targetMemberId }
+      : {}),
+    ...(params.attendanceDateKey !== undefined
+      ? { attendanceDateKey: params.attendanceDateKey }
+      : {}),
+    ...(params.note !== undefined ? { note: params.note } : {}),
   };
 }
 

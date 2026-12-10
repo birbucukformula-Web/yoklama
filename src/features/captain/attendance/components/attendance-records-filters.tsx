@@ -10,7 +10,6 @@ const STATUS_FILTER_OPTIONS: {
   label: string;
 }[] = [
   { value: "all", label: "Tüm Durumlar" },
-  { value: "active", label: "Atölyede" },
   { value: "completed", label: "Tamamlandı" },
   { value: "needs_review", label: "Çıkış Eksik" },
 ];
@@ -46,8 +45,8 @@ export function AttendanceRecordsFilters({
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Üye adı veya oturum ara..."
-            aria-label="Yoklama kayıtlarında ara"
+            placeholder="Üye adı ara..."
+            aria-label="Üye adına göre yoklama kayıtlarında ara"
             className="h-9 bg-card pr-8 pl-9"
           />
           {searchQuery && (

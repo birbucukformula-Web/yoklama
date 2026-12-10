@@ -9,6 +9,7 @@ import { AvatarCategoryTabs } from "@/src/features/avatar/components/avatar-cate
 import { AvatarColorPicker } from "@/src/features/avatar/components/avatar-color-picker";
 import { AvatarItemPicker } from "@/src/features/avatar/components/avatar-item-picker";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
+import { OnboardingVisibilityStep } from "@/src/features/avatar/components/onboarding-visibility-step";
 import {
   AVATAR_CATEGORIES,
   CATEGORY_COLOR_OPTIONS,
@@ -24,7 +25,13 @@ import type {
 
 export function AvatarCustomizer() {
   const router = useRouter();
-  const { activeAccount, completeOnboardingAvatar } = useMemberAvatar();
+  const {
+    activeAccount,
+    workshopVisibility,
+    completeOnboardingAvatar,
+    setOwnWorkshopVisibility,
+  } = useMemberAvatar();
+  const [step, setStep] = useState<"avatar" | "visibility">("avatar");
   const [activeCategory, setActiveCategory] = useState<AvatarCategory>("hair");
   const [config, setConfig] = useState<AvatarConfiguration>(
     DEFAULT_AVATAR_CONFIG
@@ -67,12 +74,31 @@ export function AvatarCustomizer() {
   function handleContinue() {
     if (IS_DEMO_MODE) {
       completeOnboardingAvatar(config);
+      if (workshopVisibility === "unset") {
+        setStep("visibility");
+        return;
+      }
       router.push("/dashboard");
       return;
     }
 
     setProdNotice(
       "Avatar kaydetme ve ilk giriş tamamlama akışı kimlik doğrulama aşamasında aktif edilecektir."
+    );
+  }
+
+  function handleCompleteVisibility(choice: "visible" | "hidden") {
+    setOwnWorkshopVisibility(choice);
+    router.push("/dashboard");
+  }
+
+  if (step === "visibility") {
+    return (
+      <OnboardingVisibilityStep
+        activeAccountName={activeAccount?.fullName}
+        onComplete={handleCompleteVisibility}
+        onBack={() => setStep("avatar")}
+      />
     );
   }
 

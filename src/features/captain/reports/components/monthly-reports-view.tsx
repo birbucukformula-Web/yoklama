@@ -564,7 +564,7 @@ export function MonthlyReportsContent({
               />
               <span>
                 {scopedMonthlyReport.activeSessionCount > 0 &&
-                  `${scopedMonthlyReport.activeSessionCount} devam eden aktif oturum tamamlanan katılım günlerine dahil edilmedi. `}
+                  "Devam eden aktif oturumlar tamamlanan katılım günlerine dahil edilmez. "}
                 {scopedMonthlyReport.unresolvedSessionCount > 0 &&
                   `Çıkış taraması eksik ${scopedMonthlyReport.unresolvedSessionCount} kayıt tamamlanan günlere dahil edilmedi ve ayrıca işaretlendi.`}
               </span>

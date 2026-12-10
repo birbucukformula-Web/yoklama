@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronDown,
   Clock,
+  EyeOff,
   LocateFixed,
   QrCode,
   Search,
@@ -27,12 +28,16 @@ import type {
   ActiveWorkshopMember,
   WorkshopSessionInfo,
 } from "@/src/features/workshop/types/workshop";
+import {
+  filterVisibleWorkshopMembers,
+  type FindSelfStatus,
+} from "@/src/features/workshop/utils/workshop-visibility";
 
 interface WorkshopInfoPanelProps {
   session: WorkshopSessionInfo;
   members: readonly ActiveWorkshopMember[];
   currentUserId?: string;
-  isCurrentUserActiveInScene?: boolean;
+  findSelfStatus: FindSelfStatus;
   onLocateMyAvatar?: () => void;
   locateFeedback?: string | null;
 }
@@ -41,7 +46,7 @@ export function WorkshopInfoPanel({
   session,
   members,
   currentUserId,
-  isCurrentUserActiveInScene = false,
+  findSelfStatus,
   onLocateMyAvatar,
   locateFeedback,
 }: WorkshopInfoPanelProps) {
@@ -63,24 +68,15 @@ export function WorkshopInfoPanel({
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase("tr-TR");
   const hasFilters = normalizedQuery.length > 0 || departmentFilter !== "all";
 
-  // Filter ONLY currently active workshop members (never absent or historical records)
-  const filteredMembers = useMemo(() => {
-    return uniqueActiveMembers.filter((member) => {
-      if (
-        departmentFilter !== "all" &&
-        member.departmentName !== departmentFilter
-      ) {
-        return false;
-      }
-
-      if (normalizedQuery.length > 0) {
-        const nameLower = member.displayName.toLocaleLowerCase("tr-TR");
-        return nameLower.includes(normalizedQuery);
-      }
-
-      return true;
-    });
-  }, [departmentFilter, normalizedQuery, uniqueActiveMembers]);
+  // Filter ONLY currently visible workshop participants (hidden/unset are never present)
+  const filteredMembers = useMemo(
+    () =>
+      filterVisibleWorkshopMembers(uniqueActiveMembers, {
+        searchQuery,
+        departmentName: departmentFilter,
+      }),
+    [departmentFilter, searchQuery, uniqueActiveMembers]
+  );
 
   function handleClearFilters() {
     setSearchQuery("");
@@ -111,14 +107,17 @@ export function WorkshopInfoPanel({
           <p className="text-xs text-muted-foreground">{session.summary}</p>
         </div>
 
-        {/* Global active count — never altered by search or department filters */}
-        <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2.5">
+        {/* Visible participant count only — never reflects hidden/unset members */}
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5">
           <span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <Users className="size-4 text-primary" aria-hidden="true" />
-            <span>Atölyedeki Üye</span>
+            <Users className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>Atölyede görünen üyeler</span>
           </span>
-          <span className="text-sm font-bold text-foreground tabular-nums">
-            {uniqueActiveMembers.length}
+          <span
+            data-workshop-visible-count={uniqueActiveMembers.length}
+            className="shrink-0 text-xs font-bold text-foreground tabular-nums"
+          >
+            {uniqueActiveMembers.length} görünür üye
           </span>
         </div>
 
@@ -134,7 +133,7 @@ export function WorkshopInfoPanel({
             <span>QR Kodu Tara</span>
           </Link>
 
-          {isCurrentUserActiveInScene && onLocateMyAvatar && (
+          {findSelfStatus.canLocate && onLocateMyAvatar && (
             <Button
               type="button"
               variant="outline"
@@ -144,6 +143,24 @@ export function WorkshopInfoPanel({
               <LocateFixed className="size-3.5 text-primary" aria-hidden="true" />
               <span>Karakterimi Bul</span>
             </Button>
+          )}
+
+          {findSelfStatus.reason === "visibility_off" && (
+            <div
+              data-private-visibility-notice="true"
+              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <EyeOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Atölye görünürlüğün kapalı.</span>
+              </span>
+              <Link
+                href="/settings"
+                className="shrink-0 font-medium text-primary hover:underline"
+              >
+                Ayarlar
+              </Link>
+            </div>
           )}
 
           {locateFeedback && (
@@ -163,8 +180,8 @@ export function WorkshopInfoPanel({
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-foreground">
               {hasFilters
-                ? `Aktif Üyeler (${filteredMembers.length} / ${uniqueActiveMembers.length})`
-                : `Aktif Üyeler (${uniqueActiveMembers.length})`}
+                ? `Görünür Üyeler (${filteredMembers.length} / ${uniqueActiveMembers.length})`
+                : `Görünür Üyeler (${uniqueActiveMembers.length})`}
             </p>
             {hasFilters && (
               <button
@@ -188,8 +205,8 @@ export function WorkshopInfoPanel({
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Aktif üye ara..."
-                  aria-label="Aktif atölye üyelerinde ara"
+                  placeholder="Görünür üye ara..."
+                  aria-label="Atölyede görünen üyelerde ara"
                   className="h-8 bg-background pr-7 pl-8 text-xs"
                 />
                 {searchQuery && (
@@ -231,12 +248,12 @@ export function WorkshopInfoPanel({
 
           {uniqueActiveMembers.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Şu anda görüntülenecek aktif üye bulunmuyor.
+              Şu anda atölyede görünen üye bulunmuyor.
             </p>
           ) : filteredMembers.length === 0 ? (
             <div className="space-y-2 rounded-lg border border-border bg-background px-3 py-4 text-center">
               <p className="text-xs text-muted-foreground">
-                Aramanızla eşleşen aktif üye bulunamadı.
+                Aramanızla eşleşen görünür üye bulunamadı.
               </p>
               <Button
                 type="button"

@@ -1,25 +1,32 @@
 "use client";
 
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AvatarPreview } from "@/src/features/avatar/components/avatar-preview";
 import { AttendanceStatusLabel } from "@/src/features/captain/attendance/components/attendance-status-label";
-import { formatAttendanceDuration } from "@/src/features/captain/attendance/data/mock-attendance-records";
-import type { EnrichedAttendanceRecord } from "@/src/features/captain/attendance/types/attendance-record";
+import type { RoutineAttendanceDayRow } from "@/src/features/captain/attendance/utils/attendance-governance";
 
 interface AttendanceRecordsTableProps {
-  records: EnrichedAttendanceRecord[];
+  rows: readonly RoutineAttendanceDayRow[];
   hasActiveFilters: boolean;
   onResetFilters: () => void;
+  onRequestInspect: (memberId: string, dateKey: string) => void;
 }
 
+/**
+ * Day-based, privacy-focused routine attendance table for Team Captain.
+ * Strictly displays member identity, organizational context, calendar date,
+ * day-level attendance status, and a targeted inspection trigger — never raw
+ * timestamps, durations, session counts, or performance rankings.
+ */
 export function AttendanceRecordsTable({
-  records,
+  rows,
   hasActiveFilters,
   onResetFilters,
+  onRequestInspect,
 }: AttendanceRecordsTableProps) {
-  if (records.length === 0) {
+  if (rows.length === 0) {
     return (
       <Card className="border border-border bg-card ring-0">
         <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
@@ -28,7 +35,7 @@ export function AttendanceRecordsTable({
           </div>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-foreground">
-              Eşleşen yoklama kaydı bulunamadı.
+              Eşleşen gün bazlı yoklama kaydı bulunamadı.
             </p>
             <p className="text-xs text-muted-foreground">
               Arama metnini, tarih veya durum filtresini değiştirerek tekrar
@@ -59,47 +66,76 @@ export function AttendanceRecordsTable({
             <thead>
               <tr className="border-b border-border text-muted-foreground">
                 <th className="px-5 py-3 font-medium">Üye</th>
+                <th className="px-4 py-3 font-medium">Departman / Birim</th>
                 <th className="px-4 py-3 font-medium">Tarih</th>
-                <th className="px-4 py-3 font-medium">Atölye Oturumu</th>
-                <th className="px-4 py-3 font-medium">Giriş</th>
-                <th className="px-4 py-3 font-medium">Çıkış</th>
-                <th className="px-4 py-3 font-medium">Süre</th>
-                <th className="px-5 py-3 text-right font-medium">Durum</th>
+                <th className="px-4 py-3 font-medium">Gün Durumu</th>
+                <th className="px-5 py-3 text-right font-medium">İşlem</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {records.map((record) => (
-                <tr key={record.id} className="text-foreground">
+              {rows.map((row) => (
+                <tr
+                  key={row.key}
+                  data-routine-row-key={row.key}
+                  className="text-foreground"
+                >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2.5">
                       <div className="size-7 shrink-0">
-                        <AvatarPreview config={record.memberAvatar} frameless />
+                        <AvatarPreview config={row.memberAvatar} frameless />
                       </div>
                       <span className="font-medium whitespace-nowrap">
-                        {record.memberFullName}
+                        {row.memberFullName}
                       </span>
                     </div>
                   </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-muted-foreground whitespace-nowrap">
+                        {row.departmentName}
+                      </span>
+                      {row.unitNames.length > 0 ? (
+                        row.unitNames.map((unitName) => (
+                          <span
+                            key={unitName}
+                            className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
+                          >
+                            {unitName}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
+                          Birimsiz
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                    {record.dateLabel}
+                    {row.dateLabel}
                   </td>
-                  <td className="px-4 py-3 text-foreground">
-                    {record.sessionTitle}
-                  </td>
-                  <td className="px-4 py-3 font-medium tabular-nums whitespace-nowrap">
-                    {record.checkInTime}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground tabular-nums whitespace-nowrap">
-                    {record.checkOutTime ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                    {formatAttendanceDuration(
-                      record.durationMinutes,
-                      record.status
-                    )}
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <AttendanceStatusLabel status={row.dayStatus} />
+                      {row.hasPendingCorrectionRequest && (
+                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground whitespace-nowrap">
+                          Talep Bekliyor
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-5 py-3 text-right">
-                    <AttendanceStatusLabel status={record.status} />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        onRequestInspect(row.memberId, row.dateKey)
+                      }
+                      className="h-8 gap-1.5 px-3 text-xs"
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      <span>Yoklama Detayları</span>
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -107,54 +143,67 @@ export function AttendanceRecordsTable({
           </table>
         </div>
 
-        {/* Mobile stacked list — prevents page-level horizontal overflow at 375px */}
+        {/* Mobile stacked list — prevents page-level horizontal overflow at 320px/375px */}
         <div className="divide-y divide-border md:hidden">
-          {records.map((record) => (
-            <div key={record.id} className="space-y-2.5 p-4">
+          {rows.map((row) => (
+            <div
+              key={row.key}
+              data-routine-card-key={row.key}
+              className="space-y-3 p-4"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="size-8 shrink-0">
-                    <AvatarPreview config={record.memberAvatar} frameless />
+                    <AvatarPreview config={row.memberAvatar} frameless />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
-                      {record.memberFullName}
+                      {row.memberFullName}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {record.dateLabel} · {record.sessionTitle}
+                      {row.dateLabel} · {row.departmentName}
                     </p>
                   </div>
                 </div>
 
                 <AttendanceStatusLabel
-                  status={record.status}
+                  status={row.dayStatus}
                   className="shrink-0"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-[11px]">
-                <div>
-                  <p className="text-muted-foreground">Giriş</p>
-                  <p className="font-medium text-foreground tabular-nums">
-                    {record.checkInTime}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Çıkış</p>
-                  <p className="font-medium text-foreground tabular-nums">
-                    {record.checkOutTime ?? "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Süre</p>
-                  <p className="font-medium text-foreground">
-                    {formatAttendanceDuration(
-                      record.durationMinutes,
-                      record.status
-                    )}
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {row.unitNames.length > 0 ? (
+                  row.unitNames.map((unitName) => (
+                    <span
+                      key={unitName}
+                      className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground"
+                    >
+                      {unitName}
+                    </span>
+                  ))
+                ) : (
+                  <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
+                    Birimsiz
+                  </span>
+                )}
+                {row.hasPendingCorrectionRequest && (
+                  <span className="inline-flex items-center rounded-full border border-primary/25 bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground">
+                    Talep Bekliyor
+                  </span>
+                )}
               </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onRequestInspect(row.memberId, row.dateKey)}
+                className="h-8 w-full gap-1.5 text-xs"
+              >
+                <Eye className="size-3.5" aria-hidden="true" />
+                <span>Yoklama Detayları</span>
+              </Button>
             </div>
           ))}
         </div>

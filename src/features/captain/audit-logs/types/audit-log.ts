@@ -5,6 +5,7 @@ export type AuditActionType =
   | "member_status_updated"
   | "attendance_detail_accessed"
   | "attendance_corrected"
+  | "attendance_request_resolved"
   | "qr_renewed"
   | "monthly_report_generated"
   | "report_archived"
@@ -36,6 +37,10 @@ export interface AuditLogRecord {
   readonly dateKey: string;
   readonly dateLabel: string;
   readonly timeLabel: string;
+  /** Optional structured audit metadata for attendance governance actions. */
+  readonly targetMemberId?: string;
+  readonly attendanceDateKey?: string;
+  readonly note?: string | null;
 }
 
 export interface AuditDateOption {
