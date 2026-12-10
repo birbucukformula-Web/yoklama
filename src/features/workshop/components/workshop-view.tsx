@@ -133,7 +133,7 @@ export function WorkshopView() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_300px] xl:items-start">
         <div ref={sceneWrapperRef}>
           <WorkshopScene
             members={visibleMembers}
